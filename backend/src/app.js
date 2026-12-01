@@ -4,6 +4,7 @@ const helmet = require('helmet');
 const cors = require('cors');
 const morgan = require('morgan');
 const mongoose = require('mongoose');
+const authRoutes = require('./routes/auth.routes');
 const { FEATURES } = require('./routes/features');
 const { notFound, errorHandler } = require('./middleware/error');
 
@@ -34,6 +35,7 @@ function createApp({ label = 'MedFind BD API', features = Object.keys(FEATURES) 
     });
   });
 
+  app.use('/api', authRoutes);
   for (const key of features) {
     if (!FEATURES[key]) throw new Error(`Unknown feature: ${key}`);
     app.use('/api', FEATURES[key].router());

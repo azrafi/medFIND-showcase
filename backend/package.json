@@ -9,17 +9,23 @@
   },
   "scripts": {
     "start": "node server/all.js",
-    "dev": "node --watch server/all.js"
+    "dev": "node --watch server/all.js",
+    "seed": "node scripts/seed.js"
   },
   "license": "UNLICENSED",
   "private": true,
   "dependencies": {
+    "bcrypt": "^6.0.0",
+    "cloudinary": "^2.11.0",
     "cors": "^2.8.6",
     "dotenv": "^16.6.1",
     "express": "^5.3.0",
+    "express-rate-limit": "^7.5.1",
     "helmet": "^8.3.0",
+    "jsonwebtoken": "^9.0.3",
     "mongoose": "^8.24.8",
     "morgan": "^1.12.1",
-    "multer": "^2.5.0"
+    "multer": "^2.5.0",
+    "zod": "^4.6.7"
   }
 }
