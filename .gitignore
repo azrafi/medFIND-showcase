@@ -1,0 +1,7 @@
+.env
+.env.*
+!.env.example
+node_modules/
+backend/uploads/*
+!backend/uploads/.gitkeep
+coverage/
