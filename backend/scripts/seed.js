@@ -5,7 +5,7 @@
  *   npm run seed
  *
  * WARNING: this deletes all documents in the users, pharmacies, mastermedicines, catalogitems,
- * counters and notifications collections of the database in MONGODB_URI. Never point it at a shared database.
+ * counters, notifications and searchlogs collections of the database in MONGODB_URI. Never point it at a shared database.
  *
  * Feature branches extend this file with their own sections (e.g. reservations).
  */
@@ -37,6 +37,15 @@ const MEDICINES = [
   ['Fexo 120', 'Fexofenadine', 'Square Pharmaceuticals', '120 mg', 'Tablet', 'pc', false],
   ['Seclo 20', 'Omeprazole', 'Square Pharmaceuticals', '20 mg', 'Capsule', 'pc', false],
   ['Moxacil 500', 'Amoxicillin', 'Square Pharmaceuticals', '500 mg', 'Capsule', 'pc', true],
+  // Medicine Search & Filter (Member 3): extra demo medicines so the filters have something to show
+  ['Ace', 'Paracetamol', 'Square Pharmaceuticals', '500 mg', 'Tablet', 'pc', false],
+  ['Napa Extra', 'Paracetamol + Caffeine', 'Beximco Pharmaceuticals', '500 mg + 65 mg', 'Tablet', 'pc', false],
+  ['Napa Syrup', 'Paracetamol', 'Beximco Pharmaceuticals', '120 mg/5 ml', 'Syrup', 'bottle', false],
+  ['Losectil 20', 'Omeprazole', 'Eskayef Pharmaceuticals', '20 mg', 'Capsule', 'pc', false],
+  ['Fenadin 120', 'Fexofenadine', 'Renata', '120 mg', 'Tablet', 'pc', false],
+  ['Alatrol', 'Cetirizine', 'Square Pharmaceuticals', '10 mg', 'Tablet', 'pc', false],
+  ['Zimax 500', 'Azithromycin', 'Square Pharmaceuticals', '500 mg', 'Tablet', 'pc', true],
+  ['Orsaline-N', 'Oral Rehydration Salts', 'SMC Enterprise', '10.25 g', 'Powder', 'pack', false],
 ];
 
 async function main() {
@@ -85,6 +94,17 @@ async function main() {
   await item('Fexo 120', 8, 15, 20, 24);
   await item('Seclo 20', 6, 0, 20, 72);
   await item('Moxacil 500', 12, 100, 20, 5);
+  // Medicine Search & Filter (Member 3): listings for the extra demo medicines
+  // (Losectil 20 and Orsaline-N stay unlisted, to show "0 pharmacies list this")
+  await item('Ace', 1, 250, 50, 3);
+  await item('Napa Extra', 2.5, 120, 30, 6);
+  await item('Napa Syrup', 35, 0, 10, 48);
+  await item('Fenadin 120', 9, 40, 20, 12);
+  await item('Alatrol', 3, 200, 30, 8);
+  await item('Zimax 500', 35, 25, 10, 20);
+
+  // ---------- search log (Medicine Search & Filter, Member 3: popular searches) ----------
+  await M.SearchLog.insertMany([['napa', 'Napa', 42], ['seclo 20', 'Seclo 20', 25], ['fexo 120', 'Fexo 120', 19], ['ace', 'Ace', 12], ['alatrol', 'Alatrol', 9], ['orsaline', 'Orsaline', 7]].map(([term, displayTerm, count]) => ({ term, displayTerm, count })));
 
   console.log('Seed complete.');
   console.log('\nDemo accounts (FAKE, development only), password:', DEMO_PASSWORD);
