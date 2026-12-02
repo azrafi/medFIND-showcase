@@ -6,4 +6,5 @@ module.exports = {
   CatalogItem: require('./CatalogItem'),
   Counter: require('./Counter'),
   Notification: require('./Notification'),
+  SearchLog: require('./SearchLog'),
 };
