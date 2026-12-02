@@ -5,7 +5,7 @@
  *   npm run seed
  *
  * WARNING: this deletes all documents in the users, pharmacies, mastermedicines, catalogitems,
- * counters and notifications collections of the database in MONGODB_URI. Never point it at a shared database.
+ * counters, notifications and reservations collections of the database in MONGODB_URI. Never point it at a shared database.
  *
  * Feature branches extend this file with their own sections (e.g. reservations).
  */
@@ -14,7 +14,7 @@ const { connectDB, disconnectDB } = require('../src/config/db');
 const M = require('../src/models');
 const crypto = require('crypto');
 const { Types } = require('mongoose');
-const { addDays } = require('../src/utils/helpers');
+const { localParts, addDays } = require('../src/utils/helpers');
 
 /** Deterministic ObjectIds so links and Postman requests keep working after every re-seed. */
 const oid = (key) => new Types.ObjectId(crypto.createHash('md5').update(`medfind:${key}`).digest('hex').slice(0, 24));
@@ -30,6 +30,11 @@ const now = new Date();
 const days = (n) => addDays(now, n);
 const hoursAgo = (h) => new Date(now.getTime() - h * 3600 * 1000);
 const DAILY = (open, close) => [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, open, close }));
+
+/** Local date (YYYY-MM-DD) n days from today at HH:mm, Dhaka time. */
+function localAt(n, hhmm) {
+  return new Date(`${localParts(days(n)).dateKey}T${hhmm}:00${env.timezoneOffset}`);
+}
 
 // [brandName, genericName, manufacturer, strength, dosageForm, unit, requiresPrescription]
 const MEDICINES = [
@@ -81,10 +86,30 @@ async function main() {
     _id: oid(`item:${pharmacy.name}:${brand}`), pharmacy: pharmacy._id, medicine: med(brand)._id,
     price, stockQuantity, minStockLevel, lastUpdatedAt: hoursAgo(updatedHoursAgo),
   });
-  await item('Napa', 1.2, 300, 50, 2);
-  await item('Fexo 120', 8, 15, 20, 24);
+  const napa = await item('Napa', 1.2, 300, 50, 2);
+  const fexo = await item('Fexo 120', 8, 15, 20, 24);
   await item('Seclo 20', 6, 0, 20, 72);
   await item('Moxacil 500', 12, 100, 20, 5);
+
+  // ---------- reservations (fake) ----------
+  let seq = 1000;
+  async function reservation({ item: catalogItem, qty, status, pickupAt, history, extra = {} }) {
+    seq += 1;
+    const m = await M.MasterMedicine.findById(catalogItem.medicine);
+    return M.Reservation.create({
+      code: `R-${seq}`, patient: patient._id, pharmacy: pharmacy._id, catalogItem: catalogItem._id, medicine: m._id,
+      medicineSnapshot: { brandName: m.brandName, genericName: m.genericName, strength: m.strength, dosageForm: m.dosageForm, manufacturer: m.manufacturer, requiresPrescription: m.requiresPrescription },
+      pharmacySnapshot: { name: pharmacy.name, area: pharmacy.address.area },
+      quantity: qty, unitPrice: catalogItem.price, totalPrice: Number((catalogItem.price * qty).toFixed(2)),
+      pickupAt, pickupDeadline: new Date(pickupAt.getTime() + env.reservation.graceMinutes * 60000),
+      status, statusHistory: history, ...extra,
+    });
+  }
+  // Pending request, as created by the reservation request form
+  const rPending = await reservation({ item: napa, qty: 10, status: 'Pending', pickupAt: localAt(1, '18:00'), history: [{ status: 'Pending', by: patient._id, at: days(-0.1), note: 'Request sent' }] });
+  // Confirmed by the owner: holds 5 units, so only 10 of the 15 Fexo 120 can still be reserved
+  const rConfirmed = await reservation({ item: fexo, qty: 5, status: 'Confirmed', pickupAt: localAt(2, '17:00'), history: [{ status: 'Pending', by: patient._id, at: days(-1), note: 'Request sent' }, { status: 'Confirmed', by: owner._id, at: days(-0.9), note: 'Availability confirmed' }] });
+  await M.Counter.create({ _id: 'reservation', seq });
 
   console.log('Seed complete.');
   console.log('\nDemo accounts (FAKE, development only), password:', DEMO_PASSWORD);
@@ -92,6 +117,8 @@ async function main() {
   console.log(`  owner:   ${owner.email}  (${pharmacy.name})`);
   console.log('\nMedicines:');
   for (const m of meds) console.log(`  ${m._id}  ${m.brandName} ${m.strength}${m.requiresPrescription ? '  (prescription required)' : ''}`);
+  console.log('\nReservations:');
+  for (const r of [rPending, rConfirmed]) console.log(`  ${r.code}  ${r.medicineSnapshot.brandName} x ${r.quantity}  ${r.status}`);
 }
 
 main()
