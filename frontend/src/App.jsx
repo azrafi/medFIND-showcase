@@ -2,10 +2,14 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { PanelLayout, PublicLayout, RequireRole } from './components/layouts';
 import { EmptyState, LinkButton } from './components/ui';
 import { Login, Register } from './pages/common/Auth';
-// Member 1 - Audrija Chowdhury: Medicine Catalog Management
+// Member 1 - Audrija Chowdhury: Medicine Catalog Management, Stock & Expiry Tracking
 import CatalogList from './pages/member1/CatalogList';
 import AddMedicine from './pages/member1/AddMedicine';
 import EditMedicine from './pages/member1/EditMedicine';
+import StockOverview from './pages/member1/StockOverview';
+import AddBatch from './pages/member1/AddBatch';
+import MedicineBatches from './pages/member1/MedicineBatches';
+import ExpiryInventory from './pages/member1/ExpiryInventory';
 // Member 2 - Abdullah Al Zahur Rafi: Medicine Details & Reservation Request
 import MedicineDetails from './pages/member2/MedicineDetails';
 import ReservationForm from './pages/member2/ReservationForm';
@@ -52,6 +56,10 @@ export default function App() {
         <Route path="catalog" element={<CatalogList />} />
         <Route path="catalog/add" element={<AddMedicine />} />
         <Route path="catalog/:id/edit" element={<EditMedicine />} />
+        <Route path="stock" element={<StockOverview />} />
+        <Route path="stock/add-batch" element={<AddBatch />} />
+        <Route path="stock/expiry" element={<ExpiryInventory />} />
+        <Route path="stock/:itemId/batches" element={<MedicineBatches />} />
         <Route path="*" element={<NotFound />} />
       </Route>
 
