@@ -6,4 +6,7 @@ module.exports = {
   CatalogItem: require('./CatalogItem'),
   Counter: require('./Counter'),
   Notification: require('./Notification'),
+  // Member 1: Medicine Catalog Management
+  PriceHistory: require('./PriceHistory'),
+  InventoryBatch: require('./InventoryBatch'),
 };
