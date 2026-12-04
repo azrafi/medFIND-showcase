@@ -1,7 +1,9 @@
 /** Member 4 - Feature 1: Pharmacy Verification & Reviews */
-const { Pharmacy, User } = require('../models');
+const mongoose = require('mongoose');
+const { Pharmacy, Review, Reservation, User } = require('../models');
 const ApiError = require('../utils/ApiError');
-const { pageMeta, escapeRegex } = require('../utils/helpers');
+const { isOpenAt, pageMeta, escapeRegex } = require('../utils/helpers');
+const { withTransaction } = require('./transaction');
 const storage = require('./storage.service');
 const { notify } = require('./notification.service');
 
@@ -184,6 +186,117 @@ async function decideVerification(admin, id, { status, note, checklist = {} }) {
   return verificationView(p);
 }
 
+// ---------- Public profile & reviews ----------
+
+async function findPublicPharmacy(id) {
+  const p = await Pharmacy.findOne({ _id: id, ...Pharmacy.publicFilter() });
+  if (!p) throw ApiError.notFound('Pharmacy not found or not verified');
+  return p;
+}
+
+async function ratingSummary(pharmacyId) {
+  const rows = await Review.aggregate([
+    { $match: { pharmacy: new mongoose.Types.ObjectId(String(pharmacyId)) } },
+    { $group: { _id: '$rating', count: { $sum: 1 } } },
+  ]);
+  const total = rows.reduce((s, r) => s + r.count, 0);
+  const sum = rows.reduce((s, r) => s + r._id * r.count, 0);
+  const distribution = [5, 4, 3, 2, 1].map((stars) => {
+    const count = (rows.find((r) => r._id === stars) || { count: 0 }).count;
+    return { stars, count, percent: total ? Math.round((count / total) * 100) : 0 };
+  });
+  return { average: total ? Number((sum / total).toFixed(1)) : 0, count: total, distribution };
+}
+
+async function publicProfile(id) {
+  const p = await findPublicPharmacy(id);
+  return {
+    id: p._id,
+    name: p.name,
+    verifiedBadge: true,
+    openNow: isOpenAt(p.openingHours),
+    address: `${p.address.line}, ${p.address.area}, ${p.address.city}`,
+    openingHours: p.openingHoursText,
+    phone: p.phone,
+    location: { lat: p.location.coordinates[1], lng: p.location.coordinates[0] },
+    rating: await ratingSummary(p._id),
+    reviewPolicy: 'Only patients who collected a reservation can review.',
+  };
+}
+
+async function listReviews(id, { page, limit, skip }) {
+  const p = await findPublicPharmacy(id);
+  const [total, reviews] = await Promise.all([
+    Review.countDocuments({ pharmacy: p._id }),
+    Review.find({ pharmacy: p._id }).populate('patient', 'name').sort({ createdAt: -1 }).skip(skip).limit(limit),
+  ]);
+  return {
+    pharmacy: { id: p._id, name: p.name, ratingAverage: p.ratingAverage, ratingCount: p.ratingCount },
+    reviews: reviews.map((r) => ({
+      id: r._id,
+      author: r.patient ? shortName(r.patient.name) : 'Patient',
+      rating: r.rating,
+      text: r.text || '',
+      verifiedPurchase: true,
+      createdAt: r.createdAt,
+    })),
+    pagination: pageMeta(page, limit, total),
+  };
+}
+
+function shortName(name) {
+  const [first, last] = name.split(' ');
+  return last ? `${first} ${last[0]}.` : first;
+}
+
+/** Reservation dropdown on "Write a review": the patient's collected, not-yet-reviewed reservations here. */
+async function reviewableReservations(patient, pharmacyId) {
+  const list = await Reservation.find({ patient: patient._id, pharmacy: pharmacyId, status: 'Collected', reviewed: false }).sort({ collectedAt: -1 });
+  return {
+    reservations: list.map((r) => ({
+      id: r._id,
+      code: r.code,
+      label: `#${r.code} ${r.medicineSnapshot.brandName} x ${r.quantity} (Collected)`,
+      collectedAt: r.collectedAt,
+    })),
+  };
+}
+
+async function recalculateRating(pharmacyId, session) {
+  const [row] = await Review.aggregate([
+    { $match: { pharmacy: new mongoose.Types.ObjectId(String(pharmacyId)) } },
+    { $group: { _id: null, avg: { $avg: '$rating' }, count: { $sum: 1 } } },
+  ]).session(session || null);
+  const ratingAverage = row ? Number(row.avg.toFixed(2)) : 0;
+  const ratingCount = row ? row.count : 0;
+  await Pharmacy.updateOne({ _id: pharmacyId }, { ratingAverage, ratingCount }, { session });
+  return { ratingAverage, ratingCount };
+}
+
+async function createReview(patient, pharmacyId, { reservationId, rating, text }) {
+  const pharmacy = await Pharmacy.findById(pharmacyId);
+  if (!pharmacy) throw ApiError.notFound('Pharmacy not found');
+  const r = await Reservation.findById(reservationId);
+  if (!r) throw ApiError.notFound('Reservation not found');
+  if (!r.patient.equals(patient._id)) throw ApiError.forbidden('You can only review your own reservations');
+  if (!r.pharmacy.equals(pharmacy._id)) throw ApiError.badRequest('This reservation was not made at this pharmacy');
+  if (r.status !== 'Collected') throw ApiError.forbidden(`Only collected reservations can be reviewed (this one is ${Reservation.STATUS_LABELS[r.status]})`);
+  if (r.reviewed || (await Review.exists({ reservation: r._id }))) throw ApiError.conflict('You have already reviewed this reservation');
+
+  const result = await withTransaction(async (session) => {
+    const [review] = await Review.create([{ pharmacy: pharmacy._id, patient: patient._id, reservation: r._id, rating, text }], { session });
+    await Reservation.updateOne({ _id: r._id }, { reviewed: true }, { session });
+    const pharmacyRating = await recalculateRating(pharmacy._id, session);
+    return { review, pharmacyRating };
+  });
+
+  return {
+    review: { id: result.review._id, rating, text: text || '', reservation: r.code, createdAt: result.review.createdAt },
+    pharmacyRating: result.pharmacyRating,
+  };
+}
+
 module.exports = {
   registerPharmacy, myVerification, resubmitLicence, adminListPharmacies, adminPharmacyDetail, decideVerification,
+  publicProfile, listReviews, reviewableReservations, createReview, ratingSummary, recalculateRating,
 };

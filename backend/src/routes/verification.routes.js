@@ -10,6 +10,7 @@ const v = require('../validators/member4.validators');
 const router = Router();
 const owner = [authenticate, authorize('owner')];
 const admin = [authenticate, authorize('admin')];
+const patient = [authenticate, authorize('patient')];
 
 // pharmacy owner: registration + licence submission
 router.post('/pharmacies/register', owner, imageUpload.single('licenceDocument'), validate(v.registerPharmacy), ctrl.registerPharmacy);
@@ -21,7 +22,10 @@ router.get('/admin/pharmacies', admin, validate(v.adminPharmacyQuery, 'query'), 
 router.get('/admin/pharmacies/:id', admin, validate(idParam(), 'params'), ctrl.adminDetail);
 router.patch('/admin/pharmacies/:id/verification', admin, validate(idParam(), 'params'), validate(v.decision), ctrl.decide);
 
-// Public profile + reviews (GET /pharmacies/:id, /reviews, /reviewable-reservations, POST /reviews)
-// are added once the Reservation model and transaction helper are on main.
+// public profile + reviews
+router.get('/pharmacies/:id', validate(idParam(), 'params'), ctrl.publicProfile);
+router.get('/pharmacies/:id/reviews', validate(idParam(), 'params'), validate(v.reviewsQuery, 'query'), ctrl.listReviews);
+router.get('/pharmacies/:id/reviewable-reservations', patient, validate(idParam(), 'params'), ctrl.reviewableReservations);
+router.post('/pharmacies/:id/reviews', patient, validate(idParam(), 'params'), validate(v.createReview), ctrl.createReview);
 
 module.exports = router;

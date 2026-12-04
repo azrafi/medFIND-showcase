@@ -13,4 +13,6 @@ module.exports = {
   Reservation: require('./Reservation'),
   // Member 3: Medicine Search & Filter
   SearchLog: require('./SearchLog'),
+  // Member 4: Pharmacy Verification & Reviews
+  Review: require('./Review'),
 };

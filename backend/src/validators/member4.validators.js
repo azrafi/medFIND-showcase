@@ -1,5 +1,5 @@
 /** Member 4: Pharmacy Verification & Reviews */
-const { z, pagination } = require('./common');
+const { z, objectId, pagination } = require('./common');
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'time must be HH:mm');
 const openingSlot = z.object({ day: z.coerce.number().int().min(0).max(6), open: time, close: time });
@@ -14,7 +14,7 @@ const openingHours = z.preprocess((v) => {
 
 const licenceNo = (label) => z.string().trim().min(5, `${label} is too short`).max(40).regex(/^[A-Za-z0-9-]+$/, `${label} may contain letters, numbers and dashes only`);
 
-// ----- Feature 1: verification -----
+// ----- Feature 1: verification & reviews -----
 const registerPharmacy = z.object({
   name: z.string().trim().min(2).max(120),
   phone: z.string().trim().regex(/^01\d{9}$/, 'phone must be an 11-digit Bangladeshi mobile number'),
@@ -52,4 +52,11 @@ const decision = z.object({
     .optional(),
 });
 
-module.exports = { registerPharmacy, resubmitLicence, adminPharmacyQuery, decision };
+const reviewsQuery = z.object({ ...pagination });
+const createReview = z.object({
+  reservationId: objectId('reservationId'),
+  rating: z.coerce.number().int('rating must be a whole number').min(1, 'rating must be between 1 and 5').max(5, 'rating must be between 1 and 5'),
+  text: z.string().trim().max(1000).optional(),
+});
+
+module.exports = { registerPharmacy, resubmitLicence, adminPharmacyQuery, decision, reviewsQuery, createReview };
