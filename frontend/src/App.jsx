@@ -2,16 +2,17 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { PanelLayout, PublicLayout, RequireRole } from './components/layouts';
 import { EmptyState, LinkButton } from './components/ui';
 import { Login, Register } from './pages/common/Auth';
-// Member 2 - Abdullah Al Zahur Rafi: Medicine Details & Reservation Request
-import MedicineDetails from './pages/member2/MedicineDetails';
-import ReservationForm from './pages/member2/ReservationForm';
-import RequestSubmitted from './pages/member2/RequestSubmitted';
-// STUB: placeholder for Member 3's Medicine Search & Filter
-import MedicineListStub from './pages/stubs/MedicineListStub';
 // Member 1 - Audrija Chowdhury: Medicine Catalog Management
 import CatalogList from './pages/member1/CatalogList';
 import AddMedicine from './pages/member1/AddMedicine';
 import EditMedicine from './pages/member1/EditMedicine';
+// Member 2 - Abdullah Al Zahur Rafi: Medicine Details & Reservation Request
+import MedicineDetails from './pages/member2/MedicineDetails';
+import ReservationForm from './pages/member2/ReservationForm';
+import RequestSubmitted from './pages/member2/RequestSubmitted';
+// Member 3 - Abdullah Al Muqit: Medicine Search & Filter
+import Home from './pages/member3/Home';
+import SearchResults from './pages/member3/SearchResults';
 
 const patient = (el) => <RequireRole roles={['patient']}>{el}</RequireRole>;
 
@@ -27,8 +28,8 @@ export default function App() {
 
       {/* patients and visitors */}
       <Route element={<PublicLayout />}>
-        <Route index element={<MedicineListStub />} />
-        <Route path="medicines" element={<MedicineListStub />} />
+        <Route index element={<Home />} />
+        <Route path="medicines" element={<SearchResults />} />
         <Route path="medicines/:id" element={<MedicineDetails />} />
         <Route path="medicines/:id/reserve/:pharmacyId" element={patient(<ReservationForm />)} />
         <Route path="reservations/:id/submitted" element={patient(<RequestSubmitted />)} />

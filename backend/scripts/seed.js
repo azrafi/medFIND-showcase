@@ -5,8 +5,8 @@
  *   npm run seed
  *
  * WARNING: this deletes all documents in the users, pharmacies, mastermedicines, catalogitems,
- * counters, notifications, pricehistories, inventorybatches and reservations collections of the database in MONGODB_URI.
- * Never point it at a shared database.
+ * counters, notifications, pricehistories, inventorybatches, reservations and searchlogs collections of the database
+ * in MONGODB_URI. Never point it at a shared database.
  *
  * Feature branches extend this file with their own sections (e.g. reservations).
  */
@@ -44,6 +44,7 @@ const MEDICINES = [
   ['Seclo 20', 'Omeprazole', 'Square Pharmaceuticals', '20 mg', 'Capsule', 'pc', false],
   ['Moxacil 500', 'Amoxicillin', 'Square Pharmaceuticals', '500 mg', 'Capsule', 'pc', true],
   // Member 1 (Medicine Catalog Management): more master-list medicines for the "Add medicine" search
+  // (Member 3's Medicine Search & Filter also uses these for its filters)
   ['Napa Extra', 'Paracetamol + Caffeine', 'Beximco Pharmaceuticals', '500 mg + 65 mg', 'Tablet', 'pc', false],
   ['Napa Syrup', 'Paracetamol', 'Beximco Pharmaceuticals', '120 mg/5 ml', 'Syrup', 'bottle', false],
   ['Napa Extend', 'Paracetamol', 'Beximco Pharmaceuticals', '665 mg', 'Tablet', 'pc', false],
@@ -58,6 +59,9 @@ const MEDICINES = [
   ['Azithrocin 500', 'Azithromycin', 'Beximco Pharmaceuticals', '500 mg', 'Tablet', 'pc', true],
   ['Ventolin Inhaler', 'Salbutamol', 'GlaxoSmithKline', '100 mcg', 'Inhaler', 'pc', true],
   ['Orsaline-N', 'Oral Rehydration Salts', 'SMC Enterprise', '10.25 g', 'Powder', 'pack', false],
+  // Member 3 (Medicine Search & Filter): a second azithromycin brand (Azithrocin 500 is Beximco's) that no pharmacy
+  // lists, so the search results show "0 pharmacies list this"
+  ['Zimax 500', 'Azithromycin', 'Square Pharmaceuticals', '500 mg', 'Tablet', 'pc', true],
 ];
 
 async function main() {
@@ -106,6 +110,16 @@ async function main() {
   const fexo = await item('Fexo 120', 8, 15, 20, 24);
   await item('Seclo 20', 6, 0, 20, 72);
   await item('Moxacil 500', 12, 100, 20, 5);
+  // ---------- Member 3: Medicine Search & Filter (fake) ----------
+  // listings for more search results (Ace and Alatrol are listed by Member 1's section below);
+  // created before the stock-batch block so their stock is backed by batches too.
+  // Zimax 500 stays unlisted, to show "0 pharmacies list this".
+  await item('Napa Extra', 2.5, 120, 30, 6);
+  await item('Napa Syrup', 35, 0, 10, 48);
+  await item('Fenadin 120', 9, 40, 20, 12);
+
+  // search log: popular searches
+  await M.SearchLog.insertMany([['napa', 'Napa', 42], ['seclo 20', 'Seclo 20', 25], ['fexo 120', 'Fexo 120', 19], ['ace', 'Ace', 12], ['alatrol', 'Alatrol', 9], ['orsaline', 'Orsaline', 7]].map(([term, displayTerm, count]) => ({ term, displayTerm, count })));
 
   // ---------- Member 1: Medicine Catalog Management (fake demo data matching the Figma screens) ----------
   // more catalog rows so the list shows all three statuses and a second page (10 per page)
@@ -118,8 +132,8 @@ async function main() {
   await item('Sergel 20', 7.5, 45, 20, 6);
   await item('Azithrocin 500', 35, 30, 10, 20);
   await item('Orsaline-N', 6, 400, 50, 168);
-  // "Napa Extra", "Napa Syrup", "Napa Extend", "Fenadin 120" and "Ventolin Inhaler" are left out of the catalog
-  // so they can be added live from the master list during the demo.
+  // "Napa Extend" and "Ventolin Inhaler" are left out of the catalog so they can be added live from the master list
+  // during the demo (Napa Extra, Napa Syrup and Fenadin 120 are listed by Member 3's section above).
 
   // Every catalog stock number is backed by inventory: one undated stock-adjustment batch per item,
   // so price/stock edits recalculate from batches exactly as they do in the real stock engine.
