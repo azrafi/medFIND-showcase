@@ -27,4 +27,20 @@ async function decide(req, res) {
   ok(res, await service.decideVerification(req.user, req.params.id, req.body), 'Verification decision saved');
 }
 
-module.exports = { registerPharmacy, myVerification, resubmitLicence, adminList, adminDetail, decide };
+async function publicProfile(req, res) {
+  ok(res, await service.publicProfile(req.params.id), 'Pharmacy profile');
+}
+
+async function listReviews(req, res) {
+  ok(res, await service.listReviews(req.params.id, getPagination(req.validatedQuery)), 'Reviews');
+}
+
+async function reviewableReservations(req, res) {
+  ok(res, await service.reviewableReservations(req.user, req.params.id), 'Reservations you can review');
+}
+
+async function createReview(req, res) {
+  created(res, await service.createReview(req.user, req.params.id, req.body), 'Review submitted');
+}
+
+module.exports = { registerPharmacy, myVerification, resubmitLicence, adminList, adminDetail, decide, publicProfile, listReviews, reviewableReservations, createReview };

@@ -6,7 +6,7 @@
  *
  * Run it only against a LOCAL TEST database (e.g. mongodb://127.0.0.1:27017/medfind_showcase), never the team's database.
  * WARNING: this deletes all documents in the users, pharmacies, mastermedicines, catalogitems,
- * counters, notifications, pricehistories, inventorybatches, reservations and searchlogs collections of the database
+ * counters, notifications, pricehistories, inventorybatches, reservations, searchlogs and reviews collections of the database
  * in MONGODB_URI.
  *
  * Feature branches extend this file with their own sections (e.g. reservations).
@@ -17,6 +17,7 @@ const M = require('../src/models');
 const crypto = require('crypto');
 const { Types } = require('mongoose');
 const { localParts, addDays } = require('../src/utils/helpers');
+const { recalculateRating } = require('../src/services/verification.service');
 
 /** Deterministic ObjectIds so links and Postman requests keep working after every re-seed. */
 const oid = (key) => new Types.ObjectId(crypto.createHash('md5').update(`medfind:${key}`).digest('hex').slice(0, 24));
@@ -207,6 +208,41 @@ async function main() {
     history: [{ status: 'Pending', by: rejectedOwner._id, at: days(-7), note: 'Registration submitted' }, { status: 'Rejected', by: admin._id, at: days(-5), note: rejectedNote }],
   });
 
+  // ---------- Member 4: pharmacy reviews (fake) ----------
+  // Collected reservations at Demo Pharmacy. Codes come from the reservation Counter so they stay unique.
+  // Collected reservations do not hold stock, so catalog numbers are unchanged.
+  const reviewerOne = await mk('Reviewer One', 'reviewer.one@example.test', 'patient', '01700000031');
+  const reviewerTwo = await mk('Reviewer Two', 'reviewer.two@example.test', 'patient', '01700000032');
+  async function collectedReservation(who, catalogItem, qty, dayOffset, extra = {}) {
+    const seqNo = await M.Counter.next('reservation', 1000);
+    const m = await M.MasterMedicine.findById(catalogItem.medicine);
+    const pickupAt = localAt(dayOffset, '18:00');
+    const at = (h) => new Date(pickupAt.getTime() + h * 3600 * 1000);
+    return M.Reservation.create({
+      code: `R-${seqNo}`, patient: who._id, pharmacy: pharmacy._id, catalogItem: catalogItem._id, medicine: m._id,
+      medicineSnapshot: { brandName: m.brandName, genericName: m.genericName, strength: m.strength, dosageForm: m.dosageForm, manufacturer: m.manufacturer, requiresPrescription: m.requiresPrescription },
+      pharmacySnapshot: { name: pharmacy.name, area: pharmacy.address.area },
+      quantity: qty, unitPrice: catalogItem.price, totalPrice: Number((catalogItem.price * qty).toFixed(2)),
+      pickupAt, pickupDeadline: new Date(pickupAt.getTime() + env.reservation.graceMinutes * 60000),
+      status: 'Collected', collectedAt: pickupAt,
+      statusHistory: [
+        { status: 'Pending', by: who._id, at: at(-26), note: 'Request sent' },
+        { status: 'Confirmed', by: owner._id, at: at(-25), note: 'Availability confirmed' },
+        { status: 'ReadyForPickup', by: owner._id, at: at(-2), note: 'Ready for pickup' },
+        { status: 'Collected', by: owner._id, at: pickupAt, note: 'Collected by patient' },
+      ],
+      ...extra,
+    });
+  }
+  // the demo patient can review this one (not reviewed yet)
+  const rReviewable = await collectedReservation(patient, napa, 10, -3);
+  const rReviewerOne = await collectedReservation(reviewerOne, fexo, 2, -12, { reviewed: true });
+  const rReviewerTwo = await collectedReservation(reviewerTwo, napa, 20, -20, { reviewed: true });
+  const review = (who, r, rating, text, daysAgo) => M.Review.create({ patient: who._id, pharmacy: pharmacy._id, reservation: r._id, rating, text, createdAt: days(-daysAgo) });
+  await review(reviewerOne, rReviewerOne, 5, 'Medicine was in stock exactly as listed. Quick pickup. (demo)', 11);
+  await review(reviewerTwo, rReviewerTwo, 4, 'Good price. Waited a few minutes at pickup. (demo)', 19);
+  const demoRating = await recalculateRating(pharmacy._id);
+
   console.log('Seed complete.');
   console.log('\nDemo accounts (FAKE, development only), password:', DEMO_PASSWORD);
   console.log(`  patient: ${patient.email}`);
@@ -215,10 +251,12 @@ async function main() {
   console.log(`  owner:   ${pendingOwner.email}  (${pendingPharmacy.name}, Pending)`);
   console.log(`  owner:   ${rejectedOwner.email}  (${rejectedPharmacy.name}, Rejected)`);
   console.log(`  owner:   ${newOwner.email}  (no pharmacy yet)`);
+  console.log(`  patient: ${reviewerOne.email}, ${reviewerTwo.email}  (wrote the demo reviews)`);
+  console.log(`\n${pharmacy.name} rating: ${demoRating.ratingAverage} from ${demoRating.ratingCount} reviews`);
   console.log('\nMedicines:');
   for (const m of meds) console.log(`  ${m._id}  ${m.brandName} ${m.strength}${m.requiresPrescription ? '  (prescription required)' : ''}`);
   console.log('\nReservations:');
-  for (const r of [rPending, rConfirmed]) console.log(`  ${r.code}  ${r.medicineSnapshot.brandName} x ${r.quantity}  ${r.status}`);
+  for (const r of [rPending, rConfirmed, rReviewable, rReviewerOne, rReviewerTwo]) console.log(`  ${r.code}  ${r.medicineSnapshot.brandName} x ${r.quantity}  ${r.status}`);
 }
 
 main()

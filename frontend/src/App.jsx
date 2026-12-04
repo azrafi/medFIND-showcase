@@ -14,6 +14,8 @@ import RequestSubmitted from './pages/member2/RequestSubmitted';
 import Home from './pages/member3/Home';
 import SearchResults from './pages/member3/SearchResults';
 // Member 4 - Md Didarul Islam Nayan: Pharmacy Verification & Reviews
+import PharmacyProfile from './pages/member4/PharmacyProfile';
+import WriteReview from './pages/member4/WriteReview';
 import OwnerPharmacy from './pages/member4/OwnerPharmacy';
 import AdminPharmacies from './pages/member4/AdminPharmacies';
 import AdminVerifyPharmacy from './pages/member4/AdminVerifyPharmacy';
@@ -36,6 +38,8 @@ export default function App() {
         <Route path="medicines" element={<SearchResults />} />
         <Route path="medicines/:id" element={<MedicineDetails />} />
         <Route path="medicines/:id/reserve/:pharmacyId" element={patient(<ReservationForm />)} />
+        <Route path="pharmacies/:id" element={<PharmacyProfile />} />
+        <Route path="pharmacies/:id/review" element={patient(<WriteReview />)} />
         <Route path="reservations/:id/submitted" element={patient(<RequestSubmitted />)} />
         <Route path="*" element={<NotFound />} />
       </Route>
