@@ -52,7 +52,7 @@ The `/medicines` list is a placeholder stub for Member 3's search. It links to t
 
 ## Run locally
 
-Use a **local** MongoDB. `npm run seed` deletes all documents in the users, pharmacies, mastermedicines, catalogitems, counters, notifications and reservations collections, so never point it at a shared database.
+Use a **local** MongoDB. Run `npm run seed` only against a local test database (`medfind_showcase` on 127.0.0.1), never the team's database: it deletes all documents in the users, pharmacies, mastermedicines, catalogitems, counters, notifications and reservations collections.
 
 The commands below set the connection only for the current terminal. Variables already set in the shell take precedence over `backend/.env`.
 
@@ -61,8 +61,8 @@ PowerShell:
 ```powershell
 cd backend
 npm install
-$env:MONGODB_URI="mongodb://127.0.0.1:27017/medfield_showcase"; $env:JWT_SECRET="any-long-random-string"
-npm run seed
+$env:MONGODB_URI="mongodb://127.0.0.1:27017/medfind_showcase"; $env:JWT_SECRET="any-long-random-string"
+npm run seed       # local test database only, never the team's database
 npm start          # http://127.0.0.1:5000/api/health
 ```
 
@@ -71,8 +71,8 @@ bash:
 ```bash
 cd backend
 npm install
-export MONGODB_URI="mongodb://127.0.0.1:27017/medfield_showcase" JWT_SECRET="any-long-random-string"
-npm run seed
+export MONGODB_URI="mongodb://127.0.0.1:27017/medfind_showcase" JWT_SECRET="any-long-random-string"
+npm run seed       # local test database only, never the team's database
 npm start
 ```
 

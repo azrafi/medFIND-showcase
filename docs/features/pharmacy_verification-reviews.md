@@ -55,7 +55,7 @@ Until the owner dashboard is added, `/owner` redirects to `/owner/catalog` (Medi
 
 ## Run locally
 
-Use a **local** MongoDB. `npm run seed` deletes all documents in the users, pharmacies, mastermedicines, catalogitems, counters and notifications collections, so never point it at a shared database.
+Use a **local** MongoDB. Run `npm run seed` only against a local test database (`medfind_showcase` on 127.0.0.1), never the team's database: it deletes all documents in the users, pharmacies, mastermedicines, catalogitems, counters and notifications collections.
 
 The commands below set the connection only for the current terminal. Variables already set in the shell take precedence over `backend/.env`. Leaving the Cloudinary variables empty keeps test uploads on local disk (`backend/uploads`).
 
@@ -66,7 +66,7 @@ cd backend
 npm install
 $env:MONGODB_URI="mongodb://127.0.0.1:27017/medfind_showcase"; $env:JWT_SECRET="any-long-random-string"
 $env:CLOUDINARY_CLOUD_NAME=""; $env:CLOUDINARY_API_KEY=""; $env:CLOUDINARY_API_SECRET=""
-npm run seed
+npm run seed       # local test database only, never the team's database
 npm start          # http://127.0.0.1:5000/api/health
 ```
 
