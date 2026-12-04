@@ -31,12 +31,12 @@ async function startServer({ label, port, features, jobs }) {
   return server;
 }
 
-/** Starts the server of one member (1-4) on the port derived from their student ID. */
+/** Starts the server of one member (1-4) on that member's port (PORT_MEMBER1-4). */
 function startMemberServer(memberNo) {
   const { MEMBERS } = require('./routes/features');
   const m = MEMBERS[memberNo];
   return startServer({
-    label: `MedFind BD - Member ${memberNo} (${m.name}, ${m.studentId})`,
+    label: `MedFind BD - Member ${memberNo} (${m.name})`,
     port: env.ports[m.portKey],
     features: m.features,
     jobs: m.jobs,

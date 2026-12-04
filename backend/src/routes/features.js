@@ -10,7 +10,7 @@ const FEATURES = {
   verification: { member: 4, title: 'Pharmacy Verification & Reviews', router: () => require('./verification.routes') },
 };
 
-/** Members: { [no]: { name, studentId, portKey, features: [...], jobs: [...] } } */
+/** Members: { [no]: { name, portKey, features: [...], jobs: [...] } } */
 const MEMBERS = {
   1: { name: 'Audrija Chowdhury', portKey: 'member1', features: ['catalog'], jobs: [] },
   2: { name: 'Abdullah Al Zahur Rafi', portKey: 'member2', features: ['reservationRequest'], jobs: [] },
