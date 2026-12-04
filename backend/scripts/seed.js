@@ -5,7 +5,7 @@
  *   npm run seed
  *
  * WARNING: this deletes all documents in the users, pharmacies, mastermedicines, catalogitems,
- * counters and notifications collections of the database in MONGODB_URI. Never point it at a shared database.
+ * counters, notifications, pricehistories and inventorybatches collections of the database in MONGODB_URI. Never point it at a shared database.
  *
  * Feature branches extend this file with their own sections (e.g. reservations).
  */
@@ -37,6 +37,21 @@ const MEDICINES = [
   ['Fexo 120', 'Fexofenadine', 'Square Pharmaceuticals', '120 mg', 'Tablet', 'pc', false],
   ['Seclo 20', 'Omeprazole', 'Square Pharmaceuticals', '20 mg', 'Capsule', 'pc', false],
   ['Moxacil 500', 'Amoxicillin', 'Square Pharmaceuticals', '500 mg', 'Capsule', 'pc', true],
+  // Member 1 (Medicine Catalog Management): more master-list medicines for the "Add medicine" search
+  ['Napa Extra', 'Paracetamol + Caffeine', 'Beximco Pharmaceuticals', '500 mg + 65 mg', 'Tablet', 'pc', false],
+  ['Napa Syrup', 'Paracetamol', 'Beximco Pharmaceuticals', '120 mg/5 ml', 'Syrup', 'bottle', false],
+  ['Napa Extend', 'Paracetamol', 'Beximco Pharmaceuticals', '665 mg', 'Tablet', 'pc', false],
+  ['Ace', 'Paracetamol', 'Square Pharmaceuticals', '500 mg', 'Tablet', 'pc', false],
+  ['Ace Syrup', 'Paracetamol', 'Square Pharmaceuticals', '120 mg/5 ml', 'Syrup', 'bottle', false],
+  ['Monas 10', 'Montelukast', 'ACME Laboratories', '10 mg', 'Tablet', 'pc', false],
+  ['Alatrol', 'Cetirizine', 'Square Pharmaceuticals', '10 mg', 'Tablet', 'pc', false],
+  ['Losectil 20', 'Omeprazole', 'Eskayef Pharmaceuticals', '20 mg', 'Capsule', 'pc', false],
+  ['Maxpro 20', 'Esomeprazole', 'Renata', '20 mg', 'Tablet', 'pc', false],
+  ['Sergel 20', 'Esomeprazole', 'Healthcare Pharmaceuticals', '20 mg', 'Capsule', 'pc', false],
+  ['Fenadin 120', 'Fexofenadine', 'Renata', '120 mg', 'Tablet', 'pc', false],
+  ['Azithrocin 500', 'Azithromycin', 'Beximco Pharmaceuticals', '500 mg', 'Tablet', 'pc', true],
+  ['Ventolin Inhaler', 'Salbutamol', 'GlaxoSmithKline', '100 mcg', 'Inhaler', 'pc', true],
+  ['Orsaline-N', 'Oral Rehydration Salts', 'SMC Enterprise', '10.25 g', 'Powder', 'pack', false],
 ];
 
 async function main() {
@@ -85,6 +100,38 @@ async function main() {
   await item('Fexo 120', 8, 15, 20, 24);
   await item('Seclo 20', 6, 0, 20, 72);
   await item('Moxacil 500', 12, 100, 20, 5);
+
+  // ---------- Member 1: Medicine Catalog Management (fake demo data matching the Figma screens) ----------
+  // more catalog rows so the list shows all three statuses and a second page (10 per page)
+  await item('Ace Syrup', 32, 60, 10, 72);
+  await item('Monas 10', 14, 95, 20, 96);
+  await item('Ace', 1.5, 8, 30, 30);
+  await item('Alatrol', 3, 240, 40, 12);
+  await item('Losectil 20', 5.5, 0, 15, 200);
+  await item('Maxpro 20', 7, 150, 25, 48);
+  await item('Sergel 20', 7.5, 45, 20, 6);
+  await item('Azithrocin 500', 35, 30, 10, 20);
+  await item('Orsaline-N', 6, 400, 50, 168);
+  // "Napa Extra", "Napa Syrup", "Napa Extend", "Fenadin 120" and "Ventolin Inhaler" are left out of the catalog
+  // so they can be added live from the master list during the demo.
+
+  // Every catalog stock number is backed by inventory: one undated stock-adjustment batch per item,
+  // so price/stock edits recalculate from batches exactly as they do in the real stock engine.
+  const items = await M.CatalogItem.find({ pharmacy: pharmacy._id });
+  await M.InventoryBatch.insertMany(items.filter((i) => i.stockQuantity > 0).map((i) => ({
+    pharmacy: pharmacy._id, catalogItem: i._id, batchNumber: 'ADJ-STOCK', quantity: i.stockQuantity,
+    initialQuantity: i.stockQuantity, expiryDate: null, source: 'adjustment',
+  })));
+
+  // price history: the price each item was added at, plus one earlier price change for Napa
+  await M.PriceHistory.insertMany(items.map((i) => ({
+    catalogItem: i._id, pharmacy: pharmacy._id, oldPrice: null, newPrice: i.medicine.equals(med('Napa')._id) ? 1 : i.price,
+    changedBy: owner._id, source: 'catalog-add', changedAt: days(-20),
+  })));
+  await M.PriceHistory.create({
+    catalogItem: oid(`item:${pharmacy.name}:Napa`), pharmacy: pharmacy._id, oldPrice: 1, newPrice: 1.2,
+    changedBy: owner._id, source: 'catalog-edit', changedAt: hoursAgo(2),
+  });
 
   console.log('Seed complete.');
   console.log('\nDemo accounts (FAKE, development only), password:', DEMO_PASSWORD);
