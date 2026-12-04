@@ -9,4 +9,6 @@ module.exports = {
   // Member 1: Medicine Catalog Management
   PriceHistory: require('./PriceHistory'),
   InventoryBatch: require('./InventoryBatch'),
+  // Member 2: Medicine Details & Reservation Request
+  Reservation: require('./Reservation'),
 };

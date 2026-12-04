@@ -5,11 +5,13 @@
  */
 const FEATURES = {
   catalog: { member: 1, title: 'Medicine Catalog Management', router: () => require('./catalog.routes') },
+  reservationRequest: { member: 2, title: 'Medicine Details & Reservation Request', router: () => require('./reservationRequest.routes') },
 };
 
 /** Members: { [no]: { name, studentId, portKey, features: [...], jobs: [...] } } */
 const MEMBERS = {
   1: { name: 'Audrija Chowdhury', portKey: 'member1', features: ['catalog'], jobs: [] },
+  2: { name: 'Abdullah Al Zahur Rafi', portKey: 'member2', features: ['reservationRequest'], jobs: [] },
 };
 
 module.exports = { FEATURES, MEMBERS };
