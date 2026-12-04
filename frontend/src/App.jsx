@@ -1,10 +1,20 @@
-import { Route, Routes } from 'react-router-dom';
-import { PublicLayout } from './components/layouts';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { PanelLayout, PublicLayout, RequireRole } from './components/layouts';
 import { EmptyState, LinkButton } from './components/ui';
 import { Login, Register } from './pages/common/Auth';
+// Member 1 - Audrija Chowdhury: Medicine Catalog Management
+import CatalogList from './pages/member1/CatalogList';
+import AddMedicine from './pages/member1/AddMedicine';
+import EditMedicine from './pages/member1/EditMedicine';
+// Member 2 - Abdullah Al Zahur Rafi: Medicine Details & Reservation Request
+import MedicineDetails from './pages/member2/MedicineDetails';
+import ReservationForm from './pages/member2/ReservationForm';
+import RequestSubmitted from './pages/member2/RequestSubmitted';
 // Member 3 - Abdullah Al Muqit: Medicine Search & Filter
 import Home from './pages/member3/Home';
 import SearchResults from './pages/member3/SearchResults';
+
+const patient = (el) => <RequireRole roles={['patient']}>{el}</RequireRole>;
 
 function NotFound() {
   return <EmptyState icon="🧭" title="Page not found" actions={<LinkButton to="/">Go home</LinkButton>}>The page you opened does not exist.</EmptyState>;
@@ -20,6 +30,19 @@ export default function App() {
       <Route element={<PublicLayout />}>
         <Route index element={<Home />} />
         <Route path="medicines" element={<SearchResults />} />
+        <Route path="medicines/:id" element={<MedicineDetails />} />
+        <Route path="medicines/:id/reserve/:pharmacyId" element={patient(<ReservationForm />)} />
+        <Route path="reservations/:id/submitted" element={patient(<RequestSubmitted />)} />
+        <Route path="*" element={<NotFound />} />
+      </Route>
+
+      {/* pharmacy owners */}
+      <Route path="owner" element={<RequireRole roles={['owner']}><PanelLayout role="owner" /></RequireRole>}>
+        {/* the owner dashboard needs other members' APIs; until it is added, owners land on their catalog */}
+        <Route index element={<Navigate to="/owner/catalog" replace />} />
+        <Route path="catalog" element={<CatalogList />} />
+        <Route path="catalog/add" element={<AddMedicine />} />
+        <Route path="catalog/:id/edit" element={<EditMedicine />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

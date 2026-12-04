@@ -95,12 +95,12 @@ In the browser: open `http://localhost:5173`, type `na` in the search box, pick 
 
 Everything in the seed is fake and for development only. This feature adds to the shared seed:
 
-- Eight more medicines, so the filters have something to show: Ace, Napa Extra, Napa Syrup, Losectil 20, Fenadin 120, Alatrol, Zimax 500 (prescription only) and Orsaline-N.
-- Demo Pharmacy listings for six of them. Napa Syrup is listed but out of stock. Losectil 20 and Orsaline-N are not listed, so they show "0 pharmacies list this".
+- One more medicine, Zimax 500 (azithromycin, prescription only). The filters also use the extra medicines from the Medicine Catalog Management seed (Ace, Napa Extra, Napa Syrup, Fenadin 120, Alatrol, Orsaline-N and others).
+- Demo Pharmacy listings for Napa Extra, Napa Syrup and Fenadin 120 (Ace and Alatrol are listed by the catalog seed). Napa Syrup is listed but out of stock. Zimax 500 is not listed, so it shows "0 pharmacies list this".
 - Six popular-search entries (Napa, Seclo 20, Fexo 120, Ace, Alatrol, Orsaline).
 
 ## Known limitations
 
-- "View details" on a result, and choosing a brand suggestion, open `/medicines/:id`. That page belongs to Member 2's Medicine Details feature and is not on this branch, so it shows "Page not found" until that pull request is merged.
+- "View details" on a result, and choosing a brand suggestion, open `/medicines/:id`, Member 2's Medicine Details page.
 - With only one demo pharmacy, the price range of each result is a single price. The range becomes meaningful once more pharmacies list the same medicine.
 - The search matches brand and generic names with a case-insensitive partial match. It does not correct spelling.
