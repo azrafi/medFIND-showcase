@@ -2,7 +2,7 @@
 
 Module 1, Member 4 (Md Didarul Islam Nayan).
 
-This branch adds the **pharmacy verification** half of the feature. The **reviews** half (public pharmacy profile, star ratings, verified-purchase reviews) depends on the `Reservation` model and the `transaction.js` helper, which are not on `main` yet. It will be added once those are merged (see Known limitations).
+This branch adds the **pharmacy verification** half of the feature. The **reviews** half (public pharmacy profile, star ratings, verified-purchase reviews) depends on the `Reservation` model and the `transaction.js` helper. Both are now on `main`, and reviews will be added in a follow-up (see Known limitations).
 
 ## What it does
 
@@ -40,7 +40,7 @@ Errors: 400 for validation errors, a missing rejection note or an incomplete che
 | `/admin`, `/admin/pharmacies` | `frontend/src/pages/member4/AdminPharmacies.jsx` | Admin: verification queue |
 | `/admin/pharmacies/:id` | `frontend/src/pages/member4/AdminVerifyPharmacy.jsx` | Admin: review and decide |
 
-Until the owner dashboard is added, `/owner` redirects to `/owner/pharmacy`.
+Until the owner dashboard is added, `/owner` redirects to `/owner/catalog` (Medicine Catalog Management). The owner menu links to both Pharmacy Profile (`/owner/pharmacy`) and Medicine Catalog.
 
 ## Code
 
@@ -110,7 +110,7 @@ Everything in the seed is fake and for development only. This feature adds to th
 
 ## Known limitations
 
-- **Reviews are not on this branch yet.** `GET /pharmacies/:id`, `GET /pharmacies/:id/reviews`, `GET /pharmacies/:id/reviewable-reservations`, `POST /pharmacies/:id/reviews`, the `Review` model and the Pharmacy Profile and Write a Review pages need Member 2's `Reservation` model and Member 1's `services/transaction.js`. They will be added after those pull requests are merged.
+- **Reviews are not on this branch yet.** `GET /pharmacies/:id`, `GET /pharmacies/:id/reviews`, `GET /pharmacies/:id/reviewable-reservations`, `POST /pharmacies/:id/reviews`, the `Review` model and the Pharmacy Profile and Write a Review pages need Member 2's `Reservation` model and Member 1's `services/transaction.js`, which are now merged into `main`. They will be added in a follow-up.
 - Posting a review runs in a MongoDB transaction, which needs a replica set (Atlas has one; a default local install does not).
 - The licence document is only stored, not checked automatically. The admin compares it with the numbers by eye.
 - Suspension is shown in the queue but is set by the Complaints & Disputes feature (a later module).

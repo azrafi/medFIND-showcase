@@ -5,7 +5,8 @@
  *   npm run seed
  *
  * WARNING: this deletes all documents in the users, pharmacies, mastermedicines, catalogitems,
- * counters and notifications collections of the database in MONGODB_URI. Never point it at a shared database.
+ * counters, notifications, pricehistories, inventorybatches, reservations and searchlogs collections of the database
+ * in MONGODB_URI. Never point it at a shared database.
  *
  * Feature branches extend this file with their own sections (e.g. reservations).
  */
@@ -14,7 +15,7 @@ const { connectDB, disconnectDB } = require('../src/config/db');
 const M = require('../src/models');
 const crypto = require('crypto');
 const { Types } = require('mongoose');
-const { addDays } = require('../src/utils/helpers');
+const { localParts, addDays } = require('../src/utils/helpers');
 
 /** Deterministic ObjectIds so links and Postman requests keep working after every re-seed. */
 const oid = (key) => new Types.ObjectId(crypto.createHash('md5').update(`medfind:${key}`).digest('hex').slice(0, 24));
@@ -31,12 +32,36 @@ const days = (n) => addDays(now, n);
 const hoursAgo = (h) => new Date(now.getTime() - h * 3600 * 1000);
 const DAILY = (open, close) => [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, open, close }));
 
+/** Local date (YYYY-MM-DD) n days from today at HH:mm, Dhaka time. */
+function localAt(n, hhmm) {
+  return new Date(`${localParts(days(n)).dateKey}T${hhmm}:00${env.timezoneOffset}`);
+}
+
 // [brandName, genericName, manufacturer, strength, dosageForm, unit, requiresPrescription]
 const MEDICINES = [
   ['Napa', 'Paracetamol', 'Beximco Pharmaceuticals', '500 mg', 'Tablet', 'pc', false],
   ['Fexo 120', 'Fexofenadine', 'Square Pharmaceuticals', '120 mg', 'Tablet', 'pc', false],
   ['Seclo 20', 'Omeprazole', 'Square Pharmaceuticals', '20 mg', 'Capsule', 'pc', false],
   ['Moxacil 500', 'Amoxicillin', 'Square Pharmaceuticals', '500 mg', 'Capsule', 'pc', true],
+  // Member 1 (Medicine Catalog Management): more master-list medicines for the "Add medicine" search
+  // (Member 3's Medicine Search & Filter also uses these for its filters)
+  ['Napa Extra', 'Paracetamol + Caffeine', 'Beximco Pharmaceuticals', '500 mg + 65 mg', 'Tablet', 'pc', false],
+  ['Napa Syrup', 'Paracetamol', 'Beximco Pharmaceuticals', '120 mg/5 ml', 'Syrup', 'bottle', false],
+  ['Napa Extend', 'Paracetamol', 'Beximco Pharmaceuticals', '665 mg', 'Tablet', 'pc', false],
+  ['Ace', 'Paracetamol', 'Square Pharmaceuticals', '500 mg', 'Tablet', 'pc', false],
+  ['Ace Syrup', 'Paracetamol', 'Square Pharmaceuticals', '120 mg/5 ml', 'Syrup', 'bottle', false],
+  ['Monas 10', 'Montelukast', 'ACME Laboratories', '10 mg', 'Tablet', 'pc', false],
+  ['Alatrol', 'Cetirizine', 'Square Pharmaceuticals', '10 mg', 'Tablet', 'pc', false],
+  ['Losectil 20', 'Omeprazole', 'Eskayef Pharmaceuticals', '20 mg', 'Capsule', 'pc', false],
+  ['Maxpro 20', 'Esomeprazole', 'Renata', '20 mg', 'Tablet', 'pc', false],
+  ['Sergel 20', 'Esomeprazole', 'Healthcare Pharmaceuticals', '20 mg', 'Capsule', 'pc', false],
+  ['Fenadin 120', 'Fexofenadine', 'Renata', '120 mg', 'Tablet', 'pc', false],
+  ['Azithrocin 500', 'Azithromycin', 'Beximco Pharmaceuticals', '500 mg', 'Tablet', 'pc', true],
+  ['Ventolin Inhaler', 'Salbutamol', 'GlaxoSmithKline', '100 mcg', 'Inhaler', 'pc', true],
+  ['Orsaline-N', 'Oral Rehydration Salts', 'SMC Enterprise', '10.25 g', 'Powder', 'pack', false],
+  // Member 3 (Medicine Search & Filter): a second azithromycin brand (Azithrocin 500 is Beximco's) that no pharmacy
+  // lists, so the search results show "0 pharmacies list this"
+  ['Zimax 500', 'Azithromycin', 'Square Pharmaceuticals', '500 mg', 'Tablet', 'pc', true],
 ];
 
 async function main() {
@@ -81,10 +106,73 @@ async function main() {
     _id: oid(`item:${pharmacy.name}:${brand}`), pharmacy: pharmacy._id, medicine: med(brand)._id,
     price, stockQuantity, minStockLevel, lastUpdatedAt: hoursAgo(updatedHoursAgo),
   });
-  await item('Napa', 1.2, 300, 50, 2);
-  await item('Fexo 120', 8, 15, 20, 24);
+  const napa = await item('Napa', 1.2, 300, 50, 2);
+  const fexo = await item('Fexo 120', 8, 15, 20, 24);
   await item('Seclo 20', 6, 0, 20, 72);
   await item('Moxacil 500', 12, 100, 20, 5);
+  // ---------- Member 3: Medicine Search & Filter (fake) ----------
+  // listings for more search results (Ace and Alatrol are listed by Member 1's section below);
+  // created before the stock-batch block so their stock is backed by batches too.
+  // Zimax 500 stays unlisted, to show "0 pharmacies list this".
+  await item('Napa Extra', 2.5, 120, 30, 6);
+  await item('Napa Syrup', 35, 0, 10, 48);
+  await item('Fenadin 120', 9, 40, 20, 12);
+
+  // search log: popular searches
+  await M.SearchLog.insertMany([['napa', 'Napa', 42], ['seclo 20', 'Seclo 20', 25], ['fexo 120', 'Fexo 120', 19], ['ace', 'Ace', 12], ['alatrol', 'Alatrol', 9], ['orsaline', 'Orsaline', 7]].map(([term, displayTerm, count]) => ({ term, displayTerm, count })));
+
+  // ---------- Member 1: Medicine Catalog Management (fake demo data matching the Figma screens) ----------
+  // more catalog rows so the list shows all three statuses and a second page (10 per page)
+  await item('Ace Syrup', 32, 60, 10, 72);
+  await item('Monas 10', 14, 95, 20, 96);
+  await item('Ace', 1.5, 8, 30, 30);
+  await item('Alatrol', 3, 240, 40, 12);
+  await item('Losectil 20', 5.5, 0, 15, 200);
+  await item('Maxpro 20', 7, 150, 25, 48);
+  await item('Sergel 20', 7.5, 45, 20, 6);
+  await item('Azithrocin 500', 35, 30, 10, 20);
+  await item('Orsaline-N', 6, 400, 50, 168);
+  // "Napa Extend" and "Ventolin Inhaler" are left out of the catalog so they can be added live from the master list
+  // during the demo (Napa Extra, Napa Syrup and Fenadin 120 are listed by Member 3's section above).
+
+  // Every catalog stock number is backed by inventory: one undated stock-adjustment batch per item,
+  // so price/stock edits recalculate from batches exactly as they do in the real stock engine.
+  const items = await M.CatalogItem.find({ pharmacy: pharmacy._id });
+  await M.InventoryBatch.insertMany(items.filter((i) => i.stockQuantity > 0).map((i) => ({
+    pharmacy: pharmacy._id, catalogItem: i._id, batchNumber: 'ADJ-STOCK', quantity: i.stockQuantity,
+    initialQuantity: i.stockQuantity, expiryDate: null, source: 'adjustment',
+  })));
+
+  // price history: the price each item was added at, plus one earlier price change for Napa
+  await M.PriceHistory.insertMany(items.map((i) => ({
+    catalogItem: i._id, pharmacy: pharmacy._id, oldPrice: null, newPrice: i.medicine.equals(med('Napa')._id) ? 1 : i.price,
+    changedBy: owner._id, source: 'catalog-add', changedAt: days(-20),
+  })));
+  await M.PriceHistory.create({
+    catalogItem: oid(`item:${pharmacy.name}:Napa`), pharmacy: pharmacy._id, oldPrice: 1, newPrice: 1.2,
+    changedBy: owner._id, source: 'catalog-edit', changedAt: hoursAgo(2),
+  });
+
+  // ---------- Member 2: reservations (fake) ----------
+  // Confirmed/Ready reservations only HOLD stock (inventory.service.heldQuantity); batches are consumed on pickup.
+  let seq = 1000;
+  async function reservation({ item: catalogItem, qty, status, pickupAt, history, extra = {} }) {
+    seq += 1;
+    const m = await M.MasterMedicine.findById(catalogItem.medicine);
+    return M.Reservation.create({
+      code: `R-${seq}`, patient: patient._id, pharmacy: pharmacy._id, catalogItem: catalogItem._id, medicine: m._id,
+      medicineSnapshot: { brandName: m.brandName, genericName: m.genericName, strength: m.strength, dosageForm: m.dosageForm, manufacturer: m.manufacturer, requiresPrescription: m.requiresPrescription },
+      pharmacySnapshot: { name: pharmacy.name, area: pharmacy.address.area },
+      quantity: qty, unitPrice: catalogItem.price, totalPrice: Number((catalogItem.price * qty).toFixed(2)),
+      pickupAt, pickupDeadline: new Date(pickupAt.getTime() + env.reservation.graceMinutes * 60000),
+      status, statusHistory: history, ...extra,
+    });
+  }
+  // Pending request, as created by the reservation request form
+  const rPending = await reservation({ item: napa, qty: 10, status: 'Pending', pickupAt: localAt(1, '18:00'), history: [{ status: 'Pending', by: patient._id, at: days(-0.1), note: 'Request sent' }] });
+  // Confirmed by the owner: holds 5 units, so only 10 of the 15 Fexo 120 can still be reserved
+  const rConfirmed = await reservation({ item: fexo, qty: 5, status: 'Confirmed', pickupAt: localAt(2, '17:00'), history: [{ status: 'Pending', by: patient._id, at: days(-1), note: 'Request sent' }, { status: 'Confirmed', by: owner._id, at: days(-0.9), note: 'Availability confirmed' }] });
+  await M.Counter.create({ _id: 'reservation', seq });
 
   // ---------- Member 4: pharmacy verification (fake) ----------
   const admin = await mk('Demo Admin', 'admin@example.test', 'admin', '01700000010');
@@ -128,6 +216,8 @@ async function main() {
   console.log(`  owner:   ${newOwner.email}  (no pharmacy yet)`);
   console.log('\nMedicines:');
   for (const m of meds) console.log(`  ${m._id}  ${m.brandName} ${m.strength}${m.requiresPrescription ? '  (prescription required)' : ''}`);
+  console.log('\nReservations:');
+  for (const r of [rPending, rConfirmed]) console.log(`  ${r.code}  ${r.medicineSnapshot.brandName} x ${r.quantity}  ${r.status}`);
 }
 
 main()
