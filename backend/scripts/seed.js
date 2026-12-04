@@ -86,10 +86,46 @@ async function main() {
   await item('Seclo 20', 6, 0, 20, 72);
   await item('Moxacil 500', 12, 100, 20, 5);
 
+  // ---------- Member 4: pharmacy verification (fake) ----------
+  const admin = await mk('Demo Admin', 'admin@example.test', 'admin', '01700000010');
+  const pendingOwner = await mk('Pending Owner', 'pending.owner@example.test', 'owner', '01700000011');
+  const rejectedOwner = await mk('Rejected Owner', 'rejected.owner@example.test', 'owner', '01700000012');
+  const newOwner = await mk('New Owner', 'new.owner@example.test', 'owner', '01700000013'); // no pharmacy yet: use to try registration
+  const verificationPharmacy = (key, owner, name, phone, lng, lat, trade, drug, verification) => M.Pharmacy.create({
+    _id: oid(`pharmacy:${key}`),
+    owner: owner._id,
+    name,
+    phone,
+    email: `${key}.pharmacy@example.test`,
+    address: { line: `House 2, ${name} Road`, area: 'Demo Area', city: 'Dhaka' },
+    location: { type: 'Point', coordinates: [lng, lat] },
+    openingHours: DAILY('09:00', '22:00'),
+    openingHoursText: '9 AM - 10 PM (demo)',
+    licence: { tradeLicenceNo: trade, drugLicenceNo: drug, submittedAt: verification.status === 'Pending' ? days(-2) : days(-7) },
+    verification,
+  });
+  const pendingPharmacy = await verificationPharmacy('pending', pendingOwner, 'Pending Demo Pharmacy', '01700000021', 90.3712, 23.8101, 'TRD-DEMO-0002', 'DL-DEMO-0002', {
+    status: 'Pending',
+    history: [{ status: 'Pending', by: pendingOwner._id, at: days(-2), note: 'Registration submitted' }],
+  });
+  const rejectedNote = 'Drug licence number does not match the licence document (demo)';
+  const rejectedPharmacy = await verificationPharmacy('rejected', rejectedOwner, 'Rejected Demo Pharmacy', '01700000022', 90.3650, 23.8020, 'TRD-DEMO-0003', 'DL-DEMO-0003', {
+    status: 'Rejected',
+    note: rejectedNote,
+    reviewedBy: admin._id,
+    reviewedAt: days(-5),
+    checklist: { tradeLicenceMatches: true, drugLicenceValid: false, contactComplete: true, noDuplicate: true },
+    history: [{ status: 'Pending', by: rejectedOwner._id, at: days(-7), note: 'Registration submitted' }, { status: 'Rejected', by: admin._id, at: days(-5), note: rejectedNote }],
+  });
+
   console.log('Seed complete.');
   console.log('\nDemo accounts (FAKE, development only), password:', DEMO_PASSWORD);
   console.log(`  patient: ${patient.email}`);
   console.log(`  owner:   ${owner.email}  (${pharmacy.name})`);
+  console.log(`  admin:   ${admin.email}`);
+  console.log(`  owner:   ${pendingOwner.email}  (${pendingPharmacy.name}, Pending)`);
+  console.log(`  owner:   ${rejectedOwner.email}  (${rejectedPharmacy.name}, Rejected)`);
+  console.log(`  owner:   ${newOwner.email}  (no pharmacy yet)`);
   console.log('\nMedicines:');
   for (const m of meds) console.log(`  ${m._id}  ${m.brandName} ${m.strength}${m.requiresPrescription ? '  (prescription required)' : ''}`);
 }
