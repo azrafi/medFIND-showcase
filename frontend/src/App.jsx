@@ -13,6 +13,10 @@ import RequestSubmitted from './pages/member2/RequestSubmitted';
 // Member 3 - Abdullah Al Muqit: Medicine Search & Filter
 import Home from './pages/member3/Home';
 import SearchResults from './pages/member3/SearchResults';
+// Member 4 - Md Didarul Islam Nayan: Pharmacy Verification & Reviews
+import OwnerPharmacy from './pages/member4/OwnerPharmacy';
+import AdminPharmacies from './pages/member4/AdminPharmacies';
+import AdminVerifyPharmacy from './pages/member4/AdminVerifyPharmacy';
 
 const patient = (el) => <RequireRole roles={['patient']}>{el}</RequireRole>;
 
@@ -40,9 +44,18 @@ export default function App() {
       <Route path="owner" element={<RequireRole roles={['owner']}><PanelLayout role="owner" /></RequireRole>}>
         {/* the owner dashboard needs other members' APIs; until it is added, owners land on their catalog */}
         <Route index element={<Navigate to="/owner/catalog" replace />} />
+        <Route path="pharmacy" element={<OwnerPharmacy />} />
         <Route path="catalog" element={<CatalogList />} />
         <Route path="catalog/add" element={<AddMedicine />} />
         <Route path="catalog/:id/edit" element={<EditMedicine />} />
+        <Route path="*" element={<NotFound />} />
+      </Route>
+
+      {/* administrators */}
+      <Route path="admin" element={<RequireRole roles={['admin']}><PanelLayout role="admin" /></RequireRole>}>
+        <Route index element={<AdminPharmacies />} />
+        <Route path="pharmacies" element={<AdminPharmacies />} />
+        <Route path="pharmacies/:id" element={<AdminVerifyPharmacy />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
