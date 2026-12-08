@@ -7,6 +7,7 @@ const FEATURES = {
   catalog: { member: 1, title: 'Medicine Catalog Management', router: () => require('./catalog.routes') },
   reservationRequest: { member: 2, title: 'Medicine Details & Reservation Request', router: () => require('./reservationRequest.routes') },
   search: { member: 3, title: 'Medicine Search & Filter', router: () => require('./search.routes') },
+  nearby: { member: 3, title: 'Nearby Pharmacies & Sorting', router: () => require('./nearby.routes') },
   verification: { member: 4, title: 'Pharmacy Verification & Reviews', router: () => require('./verification.routes') },
 };
 
@@ -14,7 +15,7 @@ const FEATURES = {
 const MEMBERS = {
   1: { name: 'Audrija Chowdhury', portKey: 'member1', features: ['catalog'], jobs: [] },
   2: { name: 'Abdullah Al Zahur Rafi', portKey: 'member2', features: ['reservationRequest'], jobs: [] },
-  3: { name: 'Abdullah Al Muqit', portKey: 'member3', features: ['search'], jobs: [] },
+  3: { name: 'Abdullah Al Muqit', portKey: 'member3', features: ['search', 'nearby'], jobs: [] },
   4: { name: 'Md Didarul Islam Nayan', portKey: 'member4', features: ['verification'], jobs: [] },
 };
 
