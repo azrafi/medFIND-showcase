@@ -18,9 +18,10 @@ import MyReservations from './pages/member2/MyReservations';
 import ReservationTimeline from './pages/member2/ReservationTimeline';
 import OwnerInbox from './pages/member2/OwnerInbox';
 import OwnerReservationDetail from './pages/member2/OwnerReservationDetail';
-// Member 3 - Abdullah Al Muqit: Medicine Search & Filter
+// Member 3 - Abdullah Al Muqit: Medicine Search & Filter, Nearby Pharmacies & Sorting
 import Home from './pages/member3/Home';
 import SearchResults from './pages/member3/SearchResults';
+import Nearby from './pages/member3/Nearby';
 // Member 4 - Md Didarul Islam Nayan: Pharmacy Verification & Reviews
 import PharmacyProfile from './pages/member4/PharmacyProfile';
 import WriteReview from './pages/member4/WriteReview';
@@ -46,6 +47,7 @@ export default function App() {
         <Route path="medicines" element={<SearchResults />} />
         <Route path="medicines/:id" element={<MedicineDetails />} />
         <Route path="medicines/:id/reserve/:pharmacyId" element={patient(<ReservationForm />)} />
+        <Route path="nearby" element={<Nearby />} />
         <Route path="pharmacies/:id" element={<PharmacyProfile />} />
         <Route path="pharmacies/:id/review" element={patient(<WriteReview />)} />
         <Route path="reservations" element={patient(<MyReservations />)} />

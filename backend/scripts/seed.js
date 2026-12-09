@@ -6,7 +6,7 @@
  *
  * Run it only against a LOCAL TEST database (e.g. mongodb://127.0.0.1:27017/medfind_showcase), never the team's database.
  * WARNING: this deletes all documents in the users, pharmacies, mastermedicines, catalogitems,
- * counters, notifications, pricehistories, inventorybatches, reservations, searchlogs and reviews collections of the database
+ * counters, notifications, pricehistories, inventorybatches, reservations, searchlogs, reviews and areas collections of the database
  * in MONGODB_URI.
  *
  * Feature branches extend this file with their own sections (e.g. reservations).
@@ -65,6 +65,14 @@ const MEDICINES = [
   // Member 3 (Medicine Search & Filter): a second azithromycin brand (Azithrocin 500 is Beximco's) that no pharmacy
   // lists, so the search results show "0 pharmacies list this"
   ['Zimax 500', 'Azithromycin', 'Square Pharmaceuticals', '500 mg', 'Tablet', 'pc', true],
+];
+
+// Member 3 (Nearby Pharmacies & Sorting): areas for "Choose your location" [city, area, lat, lng] (approximate centre points)
+const AREAS = [
+  ['Dhaka', 'Mirpur 1', 23.7957, 90.3537], ['Dhaka', 'Mirpur 2', 23.8057, 90.361], ['Dhaka', 'Mirpur 10', 23.8069, 90.3687],
+  ['Dhaka', 'Mirpur 11', 23.8193, 90.3654], ['Dhaka', 'Uttara', 23.8728, 90.3984], ['Dhaka', 'Dhanmondi', 23.7461, 90.3742],
+  ['Dhaka', 'Gulshan', 23.7925, 90.4078], ['Dhaka', 'Banani', 23.7937, 90.4066], ['Dhaka', 'Mohammadpur', 23.7662, 90.3589],
+  ['Dhaka', 'Motijheel', 23.733, 90.4172], ['Chattogram', 'Agrabad', 22.326, 91.812], ['Chattogram', 'GEC Circle', 22.359, 91.8215],
 ];
 
 async function main() {
@@ -303,6 +311,55 @@ async function main() {
     { status: 'Cancelled', by: patient._id, at: days(-8.5), note: 'Cancelled by patient' },
   ]);
 
+  // ---------- Member 3: Nearby Pharmacies & Sorting (fake) ----------
+  await M.Area.insertMany(AREAS.map(([city, name, lat, lng]) => ({ _id: oid(`area:${name}`), city, name, location: { type: 'Point', coordinates: [lng, lat] } })));
+  // More verified pharmacies at different distances from Mirpur 10 (where Demo Pharmacy is), with different prices,
+  // stock levels and opening hours, so the distance / price / recently-updated sorts and "Open now" have something to show.
+  // Nearby Demo Pharmacy D is in Dhanmondi (about 7 km away): it appears only with a 10 km or larger radius.
+  async function nearbyPharmacy(key, name, area, lat, lng, phoneNo, open, close, listings) {
+    const n = String(phoneNo).padStart(2, '0');
+    const nearbyOwner = await mk(`${name} Owner`, `nearby.${key}.owner@example.test`, 'owner', `017000000${n}`);
+    const p = await M.Pharmacy.create({
+      _id: oid(`pharmacy:nearby-${key}`),
+      owner: nearbyOwner._id,
+      name,
+      phone: `017000001${n}`,
+      email: `nearby.${key}.pharmacy@example.test`,
+      address: { line: `House ${phoneNo}, Demo Lane`, area, city: 'Dhaka' },
+      location: { type: 'Point', coordinates: [lng, lat] },
+      openingHours: DAILY(open, close),
+      openingHoursText: `${open} - ${close} (demo)`,
+      licence: { tradeLicenceNo: `TRD-DEMO-01${n}`, drugLicenceNo: `DL-DEMO-01${n}`, submittedAt: days(-20) },
+      verification: {
+        status: 'Verified',
+        note: 'Demo pharmacy',
+        checklist: { tradeLicenceMatches: true, drugLicenceValid: true, contactComplete: true, noDuplicate: true },
+        reviewedBy: admin._id,
+        reviewedAt: days(-18),
+        history: [{ status: 'Pending', at: days(-20), note: 'Registration submitted' }, { status: 'Verified', by: admin._id, at: days(-18), note: 'Demo pharmacy' }],
+      },
+    });
+    for (const [brand, price, stockQuantity, minStockLevel, updatedHoursAgo] of listings) {
+      const ci = await M.CatalogItem.create({
+        _id: oid(`item:${name}:${brand}`), pharmacy: p._id, medicine: med(brand)._id,
+        price, stockQuantity, minStockLevel, lastUpdatedAt: hoursAgo(updatedHoursAgo),
+      });
+      // stock backed by one undated adjustment batch, like Demo Pharmacy's items above
+      if (stockQuantity > 0) {
+        await M.InventoryBatch.create({ pharmacy: p._id, catalogItem: ci._id, batchNumber: 'ADJ-STOCK', quantity: stockQuantity, initialQuantity: stockQuantity, expiryDate: null, source: 'adjustment' });
+      }
+      await M.PriceHistory.create({ catalogItem: ci._id, pharmacy: p._id, oldPrice: null, newPrice: price, changedBy: nearbyOwner._id, source: 'catalog-add', changedAt: days(-15) });
+    }
+    return { pharmacy: p, owner: nearbyOwner };
+  }
+  // [brand, price, stock, minStockLevel, updated hours ago]
+  const nearbyDemo = [
+    await nearbyPharmacy('a', 'Nearby Demo Pharmacy A', 'Mirpur 10', 23.8075, 90.368, 41, '08:00', '23:00', [['Napa', 1.1, 80, 30, 1], ['Fexo 120', 8.5, 12, 20, 30], ['Seclo 20', 6.5, 40, 20, 10]]),
+    await nearbyPharmacy('b', 'Nearby Demo Pharmacy B', 'Mirpur 2', 23.805, 90.3625, 42, '09:00', '21:00', [['Napa', 1.0, 200, 50, 20], ['Seclo 20', 6, 60, 20, 4]]),
+    await nearbyPharmacy('c', 'Nearby Demo Pharmacy C', 'Mirpur 11', 23.819, 90.366, 43, '06:00', '08:00', [['Napa', 1.3, 25, 30, 8], ['Fexo 120', 7.5, 50, 20, 3]]),
+    await nearbyPharmacy('d', 'Nearby Demo Pharmacy D', 'Dhanmondi', 23.7465, 90.375, 44, '09:00', '22:00', [['Napa', 1.15, 150, 30, 12]]),
+  ];
+
   console.log('Seed complete.');
   console.log('\nDemo accounts (FAKE, development only), password:', DEMO_PASSWORD);
   console.log(`  patient: ${patient.email}`);
@@ -312,6 +369,7 @@ async function main() {
   console.log(`  owner:   ${rejectedOwner.email}  (${rejectedPharmacy.name}, Rejected)`);
   console.log(`  owner:   ${newOwner.email}  (no pharmacy yet)`);
   console.log(`  patient: ${reviewerOne.email}, ${reviewerTwo.email}  (wrote the demo reviews)`);
+  for (const { pharmacy: p, owner: o } of nearbyDemo) console.log(`  owner:   ${o.email}  (${p.name}, ${p.address.area})`);
   console.log(`\n${pharmacy.name} rating: ${demoRating.ratingAverage} from ${demoRating.ratingCount} reviews`);
   console.log('\nMedicines:');
   for (const m of meds) console.log(`  ${m._id}  ${m.brandName} ${m.strength}${m.requiresPrescription ? '  (prescription required)' : ''}`);
