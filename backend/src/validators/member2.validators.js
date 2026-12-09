@@ -1,5 +1,6 @@
 /** Member 2: Medicine Details & Reservation Request + Reservation Status Tracking */
-const { z, objectId, boolFlag } = require('./common');
+const { z, objectId, pagination, boolFlag } = require('./common');
+const { REJECTION_REASONS } = require('../models/Reservation');
 
 // ----- Feature 1 -----
 const detailsQuery = z.object({
@@ -18,4 +19,20 @@ const createReservation = z.object({
   note: z.string().trim().max(500).optional(),
 });
 
-module.exports = { detailsQuery, availabilityQuery, createReservation, objectId };
+// ----- Feature 2 -----
+const myReservationsQuery = z.object({ tab: z.enum(['all', 'active', 'completed', 'cancelled']).default('all'), ...pagination });
+const cancel = z.object({ reason: z.string().trim().max(200).optional() });
+const inboxQuery = z.object({
+  status: z.enum(['Pending', 'Confirmed', 'ReadyForPickup', 'Collected', 'Rejected', 'Cancelled', 'Expired']).optional(),
+  ...pagination,
+});
+const advanceStatus = z.object({
+  status: z.enum(['Confirmed', 'ReadyForPickup', 'Collected'], { error: 'status must be one of Confirmed, ReadyForPickup, Collected' }),
+  note: z.string().trim().max(200).optional(),
+});
+const reject = z.object({
+  reason: z.enum(REJECTION_REASONS, { error: `reason must be one of: ${REJECTION_REASONS.join(', ')}` }),
+  message: z.string().trim().max(500).optional(),
+});
+
+module.exports = { detailsQuery, availabilityQuery, createReservation, myReservationsQuery, cancel, inboxQuery, advanceStatus, reject, objectId };
