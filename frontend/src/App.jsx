@@ -6,10 +6,14 @@ import { Login, Register } from './pages/common/Auth';
 import CatalogList from './pages/member1/CatalogList';
 import AddMedicine from './pages/member1/AddMedicine';
 import EditMedicine from './pages/member1/EditMedicine';
-// Member 2 - Abdullah Al Zahur Rafi: Medicine Details & Reservation Request
+// Member 2 - Abdullah Al Zahur Rafi: Medicine Details & Reservation Request, Reservation Status Tracking
 import MedicineDetails from './pages/member2/MedicineDetails';
 import ReservationForm from './pages/member2/ReservationForm';
 import RequestSubmitted from './pages/member2/RequestSubmitted';
+import MyReservations from './pages/member2/MyReservations';
+import ReservationTimeline from './pages/member2/ReservationTimeline';
+import OwnerInbox from './pages/member2/OwnerInbox';
+import OwnerReservationDetail from './pages/member2/OwnerReservationDetail';
 // Member 3 - Abdullah Al Muqit: Medicine Search & Filter
 import Home from './pages/member3/Home';
 import SearchResults from './pages/member3/SearchResults';
@@ -40,6 +44,8 @@ export default function App() {
         <Route path="medicines/:id/reserve/:pharmacyId" element={patient(<ReservationForm />)} />
         <Route path="pharmacies/:id" element={<PharmacyProfile />} />
         <Route path="pharmacies/:id/review" element={patient(<WriteReview />)} />
+        <Route path="reservations" element={patient(<MyReservations />)} />
+        <Route path="reservations/:id" element={patient(<ReservationTimeline />)} />
         <Route path="reservations/:id/submitted" element={patient(<RequestSubmitted />)} />
         <Route path="*" element={<NotFound />} />
       </Route>
@@ -52,6 +58,8 @@ export default function App() {
         <Route path="catalog" element={<CatalogList />} />
         <Route path="catalog/add" element={<AddMedicine />} />
         <Route path="catalog/:id/edit" element={<EditMedicine />} />
+        <Route path="reservations" element={<OwnerInbox />} />
+        <Route path="reservations/:id" element={<OwnerReservationDetail />} />
         <Route path="*" element={<NotFound />} />
       </Route>
 
