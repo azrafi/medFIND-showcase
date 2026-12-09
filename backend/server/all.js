@@ -7,7 +7,7 @@ startServer({
   label: 'MedFind BD - All features',
   port: env.ports.all,
   features: Object.keys(FEATURES),
-  jobs: [],
+  jobs: ['stockRefresh', 'reservationExpiry'],
 }).catch((err) => {
   console.error('[server] failed to start:', err.message);
   process.exit(1);

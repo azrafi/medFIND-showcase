@@ -104,10 +104,4 @@ The seed creates:
   - `R-1001`: Napa, Pending.
   - `R-1002`: Fexo 120, Confirmed.
 
-Because those reservations are active, the demo patient gets a "duplicate" error when reserving Napa or Fexo 120 again. Use Moxacil 500, or register another patient.
-
-## Known limitation
-
-`RequestSubmitted.jsx` loads `GET /api/reservations/:id`. That endpoint belongs to Feature 2 (Reservation Status Tracking) and is not on this branch.
-
-The reservation request itself succeeds: it is saved as Pending and the owner is notified. However, the confirmation page shows "Route not found" until Feature 2 is merged. The owner's reservation inbox (`/owner/reservations`) also arrives with Feature 2; until then, owners see new requests via `GET /api/notifications`.
+Because those reservations are active, the demo patient gets a "duplicate" error when reserving Napa or Fexo 120 again. The same applies to Fenadin 120, which is held by the Ready-for-pickup reservation `R-1006` from the [Reservation Status Tracking](reservation_status-tracking.md) seed. Use Moxacil 500, or register another patient.

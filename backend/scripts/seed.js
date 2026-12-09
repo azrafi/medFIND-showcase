@@ -18,6 +18,7 @@ const crypto = require('crypto');
 const { Types } = require('mongoose');
 const { localParts, addDays } = require('../src/utils/helpers');
 const { recalculateRating } = require('../src/services/verification.service');
+const { recalculateStock } = require('../src/services/inventory.service');
 
 /** Deterministic ObjectIds so links and Postman requests keep working after every re-seed. */
 const oid = (key) => new Types.ObjectId(crypto.createHash('md5').update(`medfind:${key}`).digest('hex').slice(0, 24));
@@ -163,6 +164,32 @@ async function main() {
     changedBy: owner._id, source: 'catalog-edit', changedAt: hoursAgo(2),
   });
 
+  // ---------- Member 1: Stock & Expiry Tracking (fake dated delivery batches matching the Figma screens) ----------
+  // These items get real batches instead of the undated adjustment batch above. Expiry dates are relative to
+  // today, so the 30/60/90-day and expired tabs always have rows. Stock is then recounted from NON-EXPIRED batches.
+  // [brand, batchNumber, quantity, expiresInDays, purchasePrice]
+  const BATCHES = [
+    ['Napa', 'NP-2411', 120, 48, 0.85],
+    ['Napa', 'NP-2412', 200, 920, 0.85],
+    ['Napa', 'NP-2409', 20, 95, 0.8],
+    ['Napa', 'NP-2301', 60, -33, 0.75], // expired: not counted
+    ['Seclo 20', 'SC-2201', 25, -10, 4.5], // expired: Seclo 20 stays out of stock
+    ['Fexo 120', 'FX-2405', 15, 55, 6],
+    ['Ace Syrup', 'AS-2203', 60, 27, 25],
+    ['Monas 10', 'MN-2310', 40, 85, 10],
+    ['Monas 10', 'MN-2402', 55, 400, 10],
+    ['Sergel 20', 'SG-2306', 45, 12, 5.5],
+    ['Azithrocin 500', 'AZ-2311', 30, 18, 28],
+    ['Losectil 20', 'LS-2210', 12, -5, 4], // expired: Losectil 20 stays out of stock
+  ];
+  const dated = [...new Set(BATCHES.map(([brand]) => oid(`item:${pharmacy.name}:${brand}`).toString()))];
+  await M.InventoryBatch.deleteMany({ catalogItem: { $in: dated }, source: 'adjustment' });
+  await M.InventoryBatch.insertMany(BATCHES.map(([brand, batchNumber, quantity, expiresIn, purchasePrice]) => ({
+    pharmacy: pharmacy._id, catalogItem: oid(`item:${pharmacy.name}:${brand}`), batchNumber, quantity, initialQuantity: quantity,
+    manufacturingDate: days(Math.min(expiresIn - 730, -30)), expiryDate: days(expiresIn), purchasePrice, source: 'delivery',
+  })));
+  for (const id of dated) await recalculateStock(id, { touch: false });
+
   // ---------- Member 2: reservations (fake) ----------
   // Confirmed/Ready reservations only HOLD stock (inventory.service.heldQuantity); batches are consumed on pickup.
   let seq = 1000;
@@ -251,6 +278,39 @@ async function main() {
   await review(reviewerTwo, rReviewerTwo, 4, 'Good price. Waited a few minutes at pickup. (demo)', 19);
   const demoRating = await recalculateRating(pharmacy._id);
 
+  // ---------- Member 2: reservation status tracking (fake) ----------
+  // More statuses for the demo patient's list and timeline. Codes come from the reservation Counter, after the reviews above.
+  async function statusReservation(catalogItem, qty, status, pickupAt, history, extra = {}) {
+    const seqNo = await M.Counter.next('reservation', 1000);
+    const m = await M.MasterMedicine.findById(catalogItem.medicine);
+    return M.Reservation.create({
+      code: `R-${seqNo}`, patient: patient._id, pharmacy: pharmacy._id, catalogItem: catalogItem._id, medicine: m._id,
+      medicineSnapshot: { brandName: m.brandName, genericName: m.genericName, strength: m.strength, dosageForm: m.dosageForm, manufacturer: m.manufacturer, requiresPrescription: m.requiresPrescription },
+      pharmacySnapshot: { name: pharmacy.name, area: pharmacy.address.area },
+      quantity: qty, unitPrice: catalogItem.price, totalPrice: Number((catalogItem.price * qty).toFixed(2)),
+      pickupAt, pickupDeadline: new Date(pickupAt.getTime() + env.reservation.graceMinutes * 60000),
+      status, statusHistory: history, ...extra,
+    });
+  }
+  const fenadin = await M.CatalogItem.findById(oid(`item:${pharmacy.name}:Fenadin 120`));
+  const seclo = await M.CatalogItem.findById(oid(`item:${pharmacy.name}:Seclo 20`));
+  // Ready for pickup: holds 4 units, so only 36 of the 40 Fenadin 120 can still be reserved
+  const rReady = await statusReservation(fenadin, 4, 'ReadyForPickup', localAt(1, '18:00'), [
+    { status: 'Pending', by: patient._id, at: days(-1), note: 'Request sent' },
+    { status: 'Confirmed', by: owner._id, at: days(-0.95), note: 'Availability confirmed' },
+    { status: 'ReadyForPickup', by: owner._id, at: days(-0.5), note: 'Ready for pickup' },
+  ]);
+  // Rejected and Cancelled reservations hold no stock
+  const rejectMessage = 'Sorry, this medicine is sold out. New stock arrives next week. (demo)';
+  const rRejected = await statusReservation(seclo, 2, 'Rejected', localAt(-4, '17:00'), [
+    { status: 'Pending', by: patient._id, at: days(-5), note: 'Request sent' },
+    { status: 'Rejected', by: owner._id, at: days(-4.9), note: `Out of stock: ${rejectMessage}` },
+  ], { rejection: { reason: 'Out of stock', message: rejectMessage } });
+  const rCancelled = await statusReservation(fexo, 3, 'Cancelled', localAt(-8, '10:00'), [
+    { status: 'Pending', by: patient._id, at: days(-9), note: 'Request sent' },
+    { status: 'Cancelled', by: patient._id, at: days(-8.5), note: 'Cancelled by patient' },
+  ]);
+
   // ---------- Member 3: Nearby Pharmacies & Sorting (fake) ----------
   await M.Area.insertMany(AREAS.map(([city, name, lat, lng]) => ({ _id: oid(`area:${name}`), city, name, location: { type: 'Point', coordinates: [lng, lat] } })));
   // More verified pharmacies at different distances from Mirpur 10 (where Demo Pharmacy is), with different prices,
@@ -314,7 +374,7 @@ async function main() {
   console.log('\nMedicines:');
   for (const m of meds) console.log(`  ${m._id}  ${m.brandName} ${m.strength}${m.requiresPrescription ? '  (prescription required)' : ''}`);
   console.log('\nReservations:');
-  for (const r of [rPending, rConfirmed, rReviewable, rReviewerOne, rReviewerTwo]) console.log(`  ${r.code}  ${r.medicineSnapshot.brandName} x ${r.quantity}  ${r.status}`);
+  for (const r of [rPending, rConfirmed, rReviewable, rReviewerOne, rReviewerTwo, rReady, rRejected, rCancelled]) console.log(`  ${r.code}  ${r.medicineSnapshot.brandName} x ${r.quantity}  ${r.status}`);
 }
 
 main()
