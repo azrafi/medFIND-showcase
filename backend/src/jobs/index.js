@@ -1,5 +1,6 @@
 const cron = require('node-cron');
 const env = require('../config/env');
+const { refreshAllStock } = require('../services/inventory.service');
 const { expireOverdueReservations } = require('../services/reservationStatus.service');
 
 /**
@@ -8,6 +9,12 @@ const { expireOverdueReservations } = require('../services/reservationStatus.ser
  * the same job in two processes is harmless.
  */
 const JOBS = {
+  // Member 1: recount non-expired stock so batches that expired stop counting (every hour at minute 5)
+  stockRefresh: () =>
+    cron.schedule('5 * * * *', async () => {
+      const items = await refreshAllStock();
+      console.log(`[cron] refreshed stock for ${items} item(s)`);
+    }, { timezone: 'Asia/Dhaka' }),
   // Member 2: expire Pending/Confirmed/Ready reservations whose pickup deadline has passed (every 5 minutes)
   reservationExpiry: () =>
     cron.schedule('*/5 * * * *', async () => {

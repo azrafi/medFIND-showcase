@@ -18,6 +18,7 @@ const crypto = require('crypto');
 const { Types } = require('mongoose');
 const { localParts, addDays } = require('../src/utils/helpers');
 const { recalculateRating } = require('../src/services/verification.service');
+const { recalculateStock } = require('../src/services/inventory.service');
 
 /** Deterministic ObjectIds so links and Postman requests keep working after every re-seed. */
 const oid = (key) => new Types.ObjectId(crypto.createHash('md5').update(`medfind:${key}`).digest('hex').slice(0, 24));
@@ -154,6 +155,32 @@ async function main() {
     catalogItem: oid(`item:${pharmacy.name}:Napa`), pharmacy: pharmacy._id, oldPrice: 1, newPrice: 1.2,
     changedBy: owner._id, source: 'catalog-edit', changedAt: hoursAgo(2),
   });
+
+  // ---------- Member 1: Stock & Expiry Tracking (fake dated delivery batches matching the Figma screens) ----------
+  // These items get real batches instead of the undated adjustment batch above. Expiry dates are relative to
+  // today, so the 30/60/90-day and expired tabs always have rows. Stock is then recounted from NON-EXPIRED batches.
+  // [brand, batchNumber, quantity, expiresInDays, purchasePrice]
+  const BATCHES = [
+    ['Napa', 'NP-2411', 120, 48, 0.85],
+    ['Napa', 'NP-2412', 200, 920, 0.85],
+    ['Napa', 'NP-2409', 20, 95, 0.8],
+    ['Napa', 'NP-2301', 60, -33, 0.75], // expired: not counted
+    ['Seclo 20', 'SC-2201', 25, -10, 4.5], // expired: Seclo 20 stays out of stock
+    ['Fexo 120', 'FX-2405', 15, 55, 6],
+    ['Ace Syrup', 'AS-2203', 60, 27, 25],
+    ['Monas 10', 'MN-2310', 40, 85, 10],
+    ['Monas 10', 'MN-2402', 55, 400, 10],
+    ['Sergel 20', 'SG-2306', 45, 12, 5.5],
+    ['Azithrocin 500', 'AZ-2311', 30, 18, 28],
+    ['Losectil 20', 'LS-2210', 12, -5, 4], // expired: Losectil 20 stays out of stock
+  ];
+  const dated = [...new Set(BATCHES.map(([brand]) => oid(`item:${pharmacy.name}:${brand}`).toString()))];
+  await M.InventoryBatch.deleteMany({ catalogItem: { $in: dated }, source: 'adjustment' });
+  await M.InventoryBatch.insertMany(BATCHES.map(([brand, batchNumber, quantity, expiresIn, purchasePrice]) => ({
+    pharmacy: pharmacy._id, catalogItem: oid(`item:${pharmacy.name}:${brand}`), batchNumber, quantity, initialQuantity: quantity,
+    manufacturingDate: days(Math.min(expiresIn - 730, -30)), expiryDate: days(expiresIn), purchasePrice, source: 'delivery',
+  })));
+  for (const id of dated) await recalculateStock(id, { touch: false });
 
   // ---------- Member 2: reservations (fake) ----------
   // Confirmed/Ready reservations only HOLD stock (inventory.service.heldQuantity); batches are consumed on pickup.
