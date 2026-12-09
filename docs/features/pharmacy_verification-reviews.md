@@ -20,7 +20,7 @@ The feature has two halves: **pharmacy verification** (owners register, admins v
 - **Write a review (patient):** a patient picks one of their own **Collected**, not yet reviewed reservations at that pharmacy, gives 1-5 stars and optionally writes up to 1000 characters.
   - One review per reservation. Reservations in any other status cannot be reviewed.
   - Saving the review, marking the reservation as reviewed and recalculating the pharmacy's `ratingAverage` and `ratingCount` happen in one MongoDB transaction (`services/transaction.js`).
-  - Reservation status changes (Confirmed, Ready, Collected) belong to Reservation Status Tracking (Module 2). Here, Collected reservations come from the seed.
+  - Reservation status changes (Confirmed, Ready, Collected) belong to Reservation Status Tracking (Module 2). The pharmacy owner moves a reservation to Collected there; the seed also provides Collected reservations for testing.
 
 ## API
 
@@ -150,13 +150,12 @@ Expected: the first POST returns 201 and the new rating; sending it again return
 
 ## Demo data
 
-Everything in the seed is fake and for development only. This feature adds to the shared seed: one admin, three owners (`pending.owner`, `rejected.owner`, `new.owner`), a Pending pharmacy and a Rejected pharmacy; for reviews, two reviewer patients, three Collected reservations at Demo Pharmacy (`R-1003` for the demo patient, unreviewed; `R-1004` and `R-1005` for the reviewers) and two reviews. Reservation codes come from the shared reservation counter, so new reservation requests continue at `R-1006`. Demo Pharmacy stays Verified.
+Everything in the seed is fake and for development only. This feature adds to the shared seed: one admin, three owners (`pending.owner`, `rejected.owner`, `new.owner`), a Pending pharmacy and a Rejected pharmacy; for reviews, two reviewer patients, three Collected reservations at Demo Pharmacy (`R-1003` for the demo patient, unreviewed; `R-1004` and `R-1005` for the reviewers) and two reviews. Reservation codes come from the shared reservation counter, so new reservation requests continue at `R-1009`. Demo Pharmacy stays Verified.
 
 ## Known limitations
 
 - Posting a review runs in a MongoDB transaction, which needs a replica set (Atlas has one; a default local install does not, see Run locally).
 - Reviews cannot be edited or deleted, and owners cannot reply to them.
-- Without Reservation Status Tracking (Module 2) a reservation cannot be moved to Collected from the app; the seed provides Collected reservations for testing.
 - The licence document is only stored, not checked automatically. The admin compares it with the numbers by eye.
 - Suspension is shown in the queue but is set by the Complaints & Disputes feature (a later module).
 - Notifications are in-app only; email is disabled in the showcase.
