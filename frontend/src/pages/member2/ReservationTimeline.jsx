@@ -92,7 +92,9 @@ export default function ReservationTimeline() {
           <div className="flex flex-wrap gap-3">
             {data.canCancel && <Button variant="danger" onClick={() => setCancelOpen(true)}>Cancel reservation</Button>}
             <LinkButton to="/reservations" variant="secondary">Back</LinkButton>
-            {data.status === 'Collected' && <LinkButton to={`/pharmacies/${data.pharmacyId}/review`} variant="soft">Write a review</LinkButton>}          </div>
+            {data.status === 'Collected' && <LinkButton to={`/pharmacies/${data.pharmacyId}/review`} variant="soft">Write a review</LinkButton>}
+            <LinkButton to={`/complaints/new?reservation=${data.id}`} variant="ghost">Report a problem</LinkButton>
+          </div>
           {data.canCancel && <p className="text-sm text-slate-500">You can cancel until the reservation is Ready for pickup.</p>}
         </div>
       </div>
