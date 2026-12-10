@@ -17,4 +17,6 @@ module.exports = {
   Area: require('./Area'),
   // Member 4: Pharmacy Verification & Reviews
   Review: require('./Review'),
+  // Member 4: Complaints & Disputes
+  Complaint: require('./Complaint'),
 };

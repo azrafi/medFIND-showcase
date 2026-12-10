@@ -10,7 +10,7 @@ export default function MyReservations() {
   const c = data && data.counts;
   return (
     <>
-      <PageHeader title="My reservations" subtitle="Track every reservation request in one place." />
+      <PageHeader title="My reservations" subtitle="Track every reservation request in one place." actions={<LinkButton to="/complaints" variant="secondary">My complaints</LinkButton>} />
       <div className="mb-5">
         <Chips value={query.tab} onChange={(tab) => setQuery({ ...query, tab, page: 1 })} options={[
           { value: 'all', label: 'All', count: c && c.all },
