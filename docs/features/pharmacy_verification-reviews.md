@@ -157,5 +157,5 @@ Everything in the seed is fake and for development only. This feature adds to th
 - Posting a review runs in a MongoDB transaction, which needs a replica set (Atlas has one; a default local install does not, see Run locally).
 - Reviews cannot be edited or deleted, and owners cannot reply to them.
 - The licence document is only stored, not checked automatically. The admin compares it with the numbers by eye.
-- Suspension is shown in the queue but is set by the Complaints & Disputes feature (a later module).
+- Suspension is shown in the queue but is set by the Complaints & Disputes feature (Module 2, see `complaints-disputes.md`).
 - Notifications are in-app only; email is disabled in the showcase.
