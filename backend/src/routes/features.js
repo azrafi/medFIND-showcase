@@ -11,6 +11,7 @@ const FEATURES = {
   search: { member: 3, title: 'Medicine Search & Filter', router: () => require('./search.routes') },
   nearby: { member: 3, title: 'Nearby Pharmacies & Sorting', router: () => require('./nearby.routes') },
   verification: { member: 4, title: 'Pharmacy Verification & Reviews', router: () => require('./verification.routes') },
+  complaints: { member: 4, title: 'Complaints & Disputes', router: () => require('./complaint.routes') },
 };
 
 /** Members: { [no]: { name, portKey, features: [...], jobs: [...] } } */
@@ -18,7 +19,7 @@ const MEMBERS = {
   1: { name: 'Audrija Chowdhury', portKey: 'member1', features: ['catalog', 'stock'], jobs: ['stockRefresh'] },
   2: { name: 'Abdullah Al Zahur Rafi', portKey: 'member2', features: ['reservationRequest', 'reservationStatus'], jobs: ['reservationExpiry'] },
   3: { name: 'Abdullah Al Muqit', portKey: 'member3', features: ['search', 'nearby'], jobs: [] },
-  4: { name: 'Md Didarul Islam Nayan', portKey: 'member4', features: ['verification'], jobs: [] },
+  4: { name: 'Md Didarul Islam Nayan', portKey: 'member4', features: ['verification', 'complaints'], jobs: [] },
 };
 
 module.exports = { FEATURES, MEMBERS };
