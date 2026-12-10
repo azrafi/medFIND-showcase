@@ -6,7 +6,7 @@
  *
  * Run it only against a LOCAL TEST database (e.g. mongodb://127.0.0.1:27017/medfind_showcase), never the team's database.
  * WARNING: this deletes all documents in the users, pharmacies, mastermedicines, catalogitems,
- * counters, notifications, pricehistories, inventorybatches, reservations, searchlogs, reviews and areas collections of the database
+ * counters, notifications, pricehistories, inventorybatches, reservations, searchlogs, reviews, areas and complaints collections of the database
  * in MONGODB_URI.
  *
  * Feature branches extend this file with their own sections (e.g. reservations).
@@ -360,6 +360,62 @@ async function main() {
     await nearbyPharmacy('d', 'Nearby Demo Pharmacy D', 'Dhanmondi', 23.7465, 90.375, 44, '09:00', '22:00', [['Napa', 1.15, 150, 30, 12]]),
   ];
 
+  // ---------- Member 4: Complaints & Disputes (fake) ----------
+  // Codes (C-201, C-202, ...) come from the complaint Counter. Only RESOLVED complaints from the last 30 days count
+  // towards suspension (3 needed): Nearby Demo Pharmacy B has 2 plus one Open complaint, so resolving that one live
+  // in the admin screen makes "Suspend pharmacy" available.
+  const complaint = async (data) => {
+    const seqNo = await M.Counter.next('complaint', 200);
+    return M.Complaint.create({ code: `C-${seqNo}`, ...data });
+  };
+  const { pharmacy: pharmacyB, owner: ownerB } = nearbyDemo[1];
+  // Open, no reply yet: the Demo Owner can respond to it live
+  const cOpen = await complaint({
+    patient: patient._id, pharmacy: pharmacy._id, targetType: 'reservation', reservation: rRejected._id,
+    issueType: 'Medicine listed but unavailable', status: 'Open',
+    description: 'Seclo 20 was listed on the app, but my reservation was rejected as sold out. (demo)',
+    history: [{ action: 'filed', status: 'Open', by: patient._id, at: days(-2) }],
+  });
+  // Under review with the pharmacy's reply: the admin can resolve or dismiss it live
+  const cReview = await complaint({
+    patient: patient._id, pharmacy: pharmacy._id, targetType: 'pharmacy', issueType: 'Overcharging', status: 'UnderReview',
+    description: 'I was charged Tk 10 per strip of Napa, but the app listed Tk 1.20 per tablet. (demo)',
+    pharmacyResponse: { message: 'The price on the app was updated late. We will refund the difference. (demo)', respondedAt: days(-3), respondedBy: owner._id },
+    history: [
+      { action: 'filed', status: 'Open', by: patient._id, at: days(-4) },
+      { action: 'pharmacy_response', status: 'Open', by: owner._id, at: days(-3), note: 'Pharmacy responded' },
+      { action: 'status_change', status: 'UnderReview', by: admin._id, at: days(-2) },
+    ],
+  });
+  // Dismissed (closed): no policy violation found
+  const cDismissed = await complaint({
+    patient: reviewerTwo._id, pharmacy: pharmacy._id, targetType: 'pharmacy', issueType: 'Rude behaviour', status: 'Dismissed',
+    description: 'The pharmacist was impatient when I asked questions. (demo)',
+    pharmacyResponse: { message: 'Our staff followed our service standards, but we apologise for the experience. (demo)', respondedAt: days(-9), respondedBy: owner._id },
+    resolutionNote: 'No policy violation found.', reviewedBy: admin._id, resolvedAt: days(-8),
+    history: [
+      { action: 'filed', status: 'Open', by: reviewerTwo._id, at: days(-10) },
+      { action: 'pharmacy_response', status: 'Open', by: owner._id, at: days(-9), note: 'Pharmacy responded' },
+      { action: 'status_change', status: 'Dismissed', by: admin._id, at: days(-8), note: 'No policy violation found.' },
+    ],
+  });
+  // Nearby Demo Pharmacy B: two valid (Resolved) complaints in the last 30 days + one Open
+  const resolvedB = (who, issueType, description, d) => complaint({
+    patient: who._id, pharmacy: pharmacyB._id, targetType: 'pharmacy', issueType, description, status: 'Resolved',
+    resolutionNote: 'Complaint upheld. Warning issued to the pharmacy. (demo)', reviewedBy: admin._id, resolvedAt: days(-d),
+    history: [
+      { action: 'filed', status: 'Open', by: who._id, at: days(-d - 3) },
+      { action: 'status_change', status: 'Resolved', by: admin._id, at: days(-d), note: 'Complaint upheld. Warning issued to the pharmacy. (demo)' },
+    ],
+  });
+  const cResolvedB1 = await resolvedB(reviewerOne, 'Overcharging', 'Charged Tk 1.50 per Napa tablet instead of the listed Tk 1.00. (demo)', 6);
+  const cResolvedB2 = await resolvedB(reviewerTwo, 'Medicine listed but unavailable', 'Seclo 20 was listed in stock, but they had none when I arrived. (demo)', 12);
+  const cOpenB = await complaint({
+    patient: patient._id, pharmacy: pharmacyB._id, targetType: 'pharmacy', issueType: 'Expired or damaged medicine', status: 'Open',
+    description: 'The Napa strip I bought had expired two months earlier. (demo)',
+    history: [{ action: 'filed', status: 'Open', by: patient._id, at: days(-1) }],
+  });
+
   console.log('Seed complete.');
   console.log('\nDemo accounts (FAKE, development only), password:', DEMO_PASSWORD);
   console.log(`  patient: ${patient.email}`);
@@ -375,6 +431,9 @@ async function main() {
   for (const m of meds) console.log(`  ${m._id}  ${m.brandName} ${m.strength}${m.requiresPrescription ? '  (prescription required)' : ''}`);
   console.log('\nReservations:');
   for (const r of [rPending, rConfirmed, rReviewable, rReviewerOne, rReviewerTwo, rReady, rRejected, rCancelled]) console.log(`  ${r.code}  ${r.medicineSnapshot.brandName} x ${r.quantity}  ${r.status}`);
+  console.log('\nComplaints:');
+  for (const c of [cOpen, cReview, cDismissed, cResolvedB1, cResolvedB2, cOpenB]) console.log(`  ${c.code}  ${c.issueType}  ${c.status}  (${c.pharmacy.equals(pharmacyB._id) ? pharmacyB.name : pharmacy.name})`);
+  console.log(`  ${pharmacyB.name} (owner ${ownerB.email}): 2 of 3 valid complaints needed for suspension; resolve ${cOpenB.code} to reach 3`);
 }
 
 main()
