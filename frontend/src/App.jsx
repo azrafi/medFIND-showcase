@@ -22,12 +22,16 @@ import OwnerReservationDetail from './pages/member2/OwnerReservationDetail';
 import Home from './pages/member3/Home';
 import SearchResults from './pages/member3/SearchResults';
 import Nearby from './pages/member3/Nearby';
-// Member 4 - Md Didarul Islam Nayan: Pharmacy Verification & Reviews
+// Member 4 - Md Didarul Islam Nayan: Pharmacy Verification & Reviews, Complaints & Disputes
 import PharmacyProfile from './pages/member4/PharmacyProfile';
 import WriteReview from './pages/member4/WriteReview';
 import OwnerPharmacy from './pages/member4/OwnerPharmacy';
 import AdminPharmacies from './pages/member4/AdminPharmacies';
 import AdminVerifyPharmacy from './pages/member4/AdminVerifyPharmacy';
+import FileComplaint from './pages/member4/FileComplaint';
+import MyComplaints, { ComplaintDetail } from './pages/member4/MyComplaints';
+import OwnerComplaints from './pages/member4/OwnerComplaints';
+import AdminComplaints, { AdminComplaintReview } from './pages/member4/AdminComplaints';
 
 const patient = (el) => <RequireRole roles={['patient']}>{el}</RequireRole>;
 
@@ -53,6 +57,9 @@ export default function App() {
         <Route path="reservations" element={patient(<MyReservations />)} />
         <Route path="reservations/:id" element={patient(<ReservationTimeline />)} />
         <Route path="reservations/:id/submitted" element={patient(<RequestSubmitted />)} />
+        <Route path="complaints" element={patient(<MyComplaints />)} />
+        <Route path="complaints/new" element={patient(<FileComplaint />)} />
+        <Route path="complaints/:id" element={patient(<ComplaintDetail />)} />
         <Route path="*" element={<NotFound />} />
       </Route>
 
@@ -70,6 +77,7 @@ export default function App() {
         <Route path="stock/:itemId/batches" element={<MedicineBatches />} />
         <Route path="reservations" element={<OwnerInbox />} />
         <Route path="reservations/:id" element={<OwnerReservationDetail />} />
+        <Route path="complaints" element={<OwnerComplaints />} />
         <Route path="*" element={<NotFound />} />
       </Route>
 
@@ -78,6 +86,8 @@ export default function App() {
         <Route index element={<AdminPharmacies />} />
         <Route path="pharmacies" element={<AdminPharmacies />} />
         <Route path="pharmacies/:id" element={<AdminVerifyPharmacy />} />
+        <Route path="complaints" element={<AdminComplaints />} />
+        <Route path="complaints/:id" element={<AdminComplaintReview />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
