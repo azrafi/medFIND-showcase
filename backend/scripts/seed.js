@@ -213,6 +213,8 @@ async function main() {
 
   // ---------- Member 4: pharmacy verification (fake) ----------
   const admin = await mk('Demo Admin', 'admin@example.test', 'admin', '01700000010');
+  // a second admin, so two admins can be shown working on verifications and complaints
+  const admin2 = await mk('Second Demo Admin', 'admin2@example.test', 'admin', '01700000014');
   const pendingOwner = await mk('Pending Owner', 'pending.owner@example.test', 'owner', '01700000011');
   const rejectedOwner = await mk('Rejected Owner', 'rejected.owner@example.test', 'owner', '01700000012');
   const newOwner = await mk('New Owner', 'new.owner@example.test', 'owner', '01700000013'); // no pharmacy yet: use to try registration
@@ -420,7 +422,7 @@ async function main() {
   console.log('\nDemo accounts (FAKE, development only), password:', DEMO_PASSWORD);
   console.log(`  patient: ${patient.email}`);
   console.log(`  owner:   ${owner.email}  (${pharmacy.name})`);
-  console.log(`  admin:   ${admin.email}`);
+  console.log(`  admin:   ${admin.email}, ${admin2.email}`);
   console.log(`  owner:   ${pendingOwner.email}  (${pendingPharmacy.name}, Pending)`);
   console.log(`  owner:   ${rejectedOwner.email}  (${rejectedPharmacy.name}, Rejected)`);
   console.log(`  owner:   ${newOwner.email}  (no pharmacy yet)`);
