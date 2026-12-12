@@ -24,6 +24,12 @@ function Shell({ title, subtitle, children }) {
 const DEMO = [
   ['Patient', 'patient@example.test', 'DemoPass-123'],
   ['Pharmacy owner', 'owner@example.test', 'DemoPass-123'],
+  ['Admin', 'admin@example.test', 'DemoPass-123'],
+  // extra accounts for showing Pharmacy Verification & Reviews and Complaints & Disputes
+  ['Owner (Pending)', 'pending.owner@example.test', 'DemoPass-123'],
+  ['Owner (Rejected)', 'rejected.owner@example.test', 'DemoPass-123'],
+  ['Owner (new)', 'new.owner@example.test', 'DemoPass-123'],
+  ['Owner (B)', 'nearby.b.owner@example.test', 'DemoPass-123'],
 ];
 
 export function Login() {
@@ -64,7 +70,7 @@ export function Login() {
         <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Demo accounts (development data)</p>
         <div className="space-y-1.5">
           {DEMO.map(([role, email, password]) => (
-            <button key={email} type="button" onClick={() => setForm({ email, password })} className="flex w-full justify-between rounded-md px-2 py-1 text-left text-sm hover:bg-white">
+            <button key={email} type="button" onClick={() => setForm({ email, password })} className="flex w-full justify-between gap-3 rounded-md px-2 py-1 text-left text-sm hover:bg-white">
               <span className="font-medium">{role}</span><span className="text-slate-500">{email}</span>
             </button>
           ))}
