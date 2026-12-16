@@ -6,6 +6,8 @@ import { Login, Register } from './pages/common/Auth';
 import CatalogList from './pages/member1/CatalogList';
 import AddMedicine from './pages/member1/AddMedicine';
 import EditMedicine from './pages/member1/EditMedicine';
+import BulkImport from './pages/member1/BulkImport';
+import PriceHistory from './pages/member1/PriceHistory';
 import StockOverview from './pages/member1/StockOverview';
 import AddBatch from './pages/member1/AddBatch';
 import MedicineBatches from './pages/member1/MedicineBatches';
@@ -70,7 +72,9 @@ export default function App() {
         <Route path="pharmacy" element={<OwnerPharmacy />} />
         <Route path="catalog" element={<CatalogList />} />
         <Route path="catalog/add" element={<AddMedicine />} />
+        <Route path="catalog/bulk" element={<BulkImport />} />
         <Route path="catalog/:id/edit" element={<EditMedicine />} />
+        <Route path="catalog/:id/price-history" element={<PriceHistory />} />
         <Route path="stock" element={<StockOverview />} />
         <Route path="stock/add-batch" element={<AddBatch />} />
         <Route path="stock/expiry" element={<ExpiryInventory />} />
