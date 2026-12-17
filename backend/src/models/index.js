@@ -19,4 +19,6 @@ module.exports = {
   Review: require('./Review'),
   // Member 4: Complaints & Disputes
   Complaint: require('./Complaint'),
+  // Member 4: Low-Stock & Expiry Alerts
+  Alert: require('./Alert'),
 };
