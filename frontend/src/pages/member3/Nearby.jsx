@@ -1,11 +1,15 @@
 // Member 3 - Feature 2: Nearby pharmacies & sorting (F2-01), Choose location (F2-02), No pharmacies nearby (F2-03)
-import { useEffect, useMemo, useState } from 'react';
+// Member 3 - Module 3: Map view (Map-Based Pharmacy Discovery)
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { useApi } from '../../lib/useApi';
 import { taka, timeAgo } from '../../lib/format';
 import MedicineSearchBox from '../../components/MedicineSearchBox';
 import { Badge, Button, Chips, EmptyState, ErrorBox, Field, LinkButton, Loading, Modal, Select, Stars, StatusBadge, Toggle, VerifiedBadge, cx } from '../../components/ui';
+
+// Leaflet is only downloaded when the map view is opened
+const PharmacyMap = lazy(() => import('../../components/map/PharmacyMap'));
 
 const DEFAULT_AREA = 'Mirpur 10';
 
@@ -96,6 +100,7 @@ export default function Nearby() {
   const medicineId = params.get('medicineId') || '';
   const sort = params.get('sort') || 'distance';
   const openNow = params.get('openNow') === 'true';
+  const view = params.get('view') === 'map' ? 'map' : 'list';
 
   // default location: Mirpur 10, Dhaka (as in the design) until the user chooses one
   useEffect(() => {
@@ -156,6 +161,10 @@ export default function Nearby() {
             </Select>
           </label>
           <div className="w-40"><Toggle checked={openNow} onChange={(v) => update({ openNow: v })} label="Open now" /></div>
+          <Chips value={view} onChange={(v) => update({ view: v === 'map' ? 'map' : '' })} options={[
+            { value: 'list', label: '☰ List' },
+            { value: 'map', label: '🗺 Map' },
+          ]} />
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="font-semibold">Sort by</span>
@@ -182,6 +191,17 @@ export default function Nearby() {
       ) : (
         <>
           <p className="mb-3 font-semibold">{data.summary}</p>
+          {view === 'map' ? (
+            <>
+              <Suspense fallback={<Loading />}>
+                <PharmacyMap origin={data.location} radiusKm={loc.radiusKm} pharmacies={data.pharmacies} medicineId={medicineId} />
+              </Suspense>
+              <p className="mt-3 text-sm text-slate-500">
+                Numbers follow the list order ({sort === 'distance' ? 'nearest first' : `sorted by ${sort}`}). Teal: in stock, amber: low stock{medicineId ? '' : ', grey: no medicine chosen'}. Click a marker for the pharmacy's details, stock and directions.
+              </p>
+            </>
+          ) : (
+          <>
           <div className={cx('space-y-3', loading && 'opacity-60')}>
             {data.pharmacies.map((p) => (
               <div key={p.id} className="grid items-center gap-4 rounded-xl border border-slate-200 bg-white p-5 md:grid-cols-[1.6fr_0.6fr_1fr_1fr_auto]">
@@ -209,6 +229,8 @@ export default function Nearby() {
             ))}
           </div>
           <p className="mt-4 text-sm text-slate-500">Showing results sorted by {sort === 'updated' ? 'most recently updated stock' : sort === 'distance' ? 'distance (nearest first)' : sort}.</p>
+          </>
+          )}
         </>
       )}
 
