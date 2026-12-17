@@ -22,7 +22,8 @@ import OwnerReservationDetail from './pages/member2/OwnerReservationDetail';
 import Home from './pages/member3/Home';
 import SearchResults from './pages/member3/SearchResults';
 import Nearby from './pages/member3/Nearby';
-// Member 4 - Md Didarul Islam Nayan: Pharmacy Verification & Reviews, Complaints & Disputes
+// Member 4 - Md Didarul Islam Nayan: Pharmacy Verification & Reviews, Complaints & Disputes,
+// Low-Stock & Expiry Alerts
 import PharmacyProfile from './pages/member4/PharmacyProfile';
 import WriteReview from './pages/member4/WriteReview';
 import OwnerPharmacy from './pages/member4/OwnerPharmacy';
@@ -32,6 +33,7 @@ import FileComplaint from './pages/member4/FileComplaint';
 import MyComplaints, { ComplaintDetail } from './pages/member4/MyComplaints';
 import OwnerComplaints from './pages/member4/OwnerComplaints';
 import AdminComplaints, { AdminComplaintReview } from './pages/member4/AdminComplaints';
+import OwnerAlerts from './pages/member4/OwnerAlerts';
 
 const patient = (el) => <RequireRole roles={['patient']}>{el}</RequireRole>;
 
@@ -78,6 +80,7 @@ export default function App() {
         <Route path="reservations" element={<OwnerInbox />} />
         <Route path="reservations/:id" element={<OwnerReservationDetail />} />
         <Route path="complaints" element={<OwnerComplaints />} />
+        <Route path="alerts" element={<OwnerAlerts />} />
         <Route path="*" element={<NotFound />} />
       </Route>
 
