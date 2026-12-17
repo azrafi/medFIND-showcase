@@ -22,6 +22,8 @@ import OwnerReservationDetail from './pages/member2/OwnerReservationDetail';
 import Home from './pages/member3/Home';
 import SearchResults from './pages/member3/SearchResults';
 import Nearby from './pages/member3/Nearby';
+import Favourites from './pages/member3/Favourites';
+import AdminFeatured from './pages/member3/AdminFeatured';
 // Member 4 - Md Didarul Islam Nayan: Pharmacy Verification & Reviews, Complaints & Disputes
 import PharmacyProfile from './pages/member4/PharmacyProfile';
 import WriteReview from './pages/member4/WriteReview';
@@ -52,6 +54,7 @@ export default function App() {
         <Route path="medicines/:id" element={<MedicineDetails />} />
         <Route path="medicines/:id/reserve/:pharmacyId" element={patient(<ReservationForm />)} />
         <Route path="nearby" element={<Nearby />} />
+        <Route path="favourites" element={patient(<Favourites />)} />
         <Route path="pharmacies/:id" element={<PharmacyProfile />} />
         <Route path="pharmacies/:id/review" element={patient(<WriteReview />)} />
         <Route path="reservations" element={patient(<MyReservations />)} />
@@ -88,6 +91,7 @@ export default function App() {
         <Route path="pharmacies/:id" element={<AdminVerifyPharmacy />} />
         <Route path="complaints" element={<AdminComplaints />} />
         <Route path="complaints/:id" element={<AdminComplaintReview />} />
+        <Route path="featured" element={<AdminFeatured />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

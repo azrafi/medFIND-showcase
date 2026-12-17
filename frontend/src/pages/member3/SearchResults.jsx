@@ -3,7 +3,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useApi } from '../../lib/useApi';
 import { priceRange } from '../../lib/format';
+import { useFavourites } from '../../lib/useFavourites';
 import MedicineSearchBox from '../../components/MedicineSearchBox';
+import FavouriteButton from '../../components/FavouriteButton';
 import { Badge, Button, EmptyState, ErrorBox, Input, LinkButton, Loading, Pagination, Select, Toggle, cx } from '../../components/ui';
 
 const list = (v) => (v ? v.split(',').filter(Boolean) : []);
@@ -33,6 +35,7 @@ export default function SearchResults() {
   const { data, error, loading, reload } = useApi('/search/medicines', query);
   const { data: facets } = useApi('/search/filters', { q });
   const { data: popular } = useApi(data && data.total === 0 ? '/search/popular' : null, { limit: 4 });
+  const fav = useFavourites(); // Module 3: save medicines to favourites
 
   function apply(next, keepPage = false) {
     const p = { q };
@@ -127,6 +130,7 @@ export default function SearchResults() {
             </div>
           </div>
           {filtersOpen && <div className="mb-4 lg:hidden">{filterPanel}</div>}
+          {fav.error && <p className="mb-3 text-sm text-red-600">{fav.error}</p>}
           {chips.length > 0 && (
             <div className="mb-4 flex flex-wrap gap-2">
               {chips.map(([key, value, label]) => (
@@ -170,7 +174,10 @@ export default function SearchResults() {
                       <p className={cx('mt-1 text-sm', r.pharmacyCount ? 'text-emerald-700' : 'text-slate-400')}>
                         {r.pharmacyCount} pharmac{r.pharmacyCount === 1 ? 'y lists' : 'ies list'} this
                       </p>
-                      <LinkButton to={`/medicines/${r.id}`} variant="soft" size="sm" className="mt-2">View details</LinkButton>
+                      <div className="mt-2 flex items-center justify-end gap-2">
+                        {fav.show && <FavouriteButton active={fav.has('medicine', r.id)} onClick={() => fav.toggle('medicine', r.id)} label={`favourites: ${r.brandName}`} />}
+                        <LinkButton to={`/medicines/${r.id}`} variant="soft" size="sm">View details</LinkButton>
+                      </div>
                     </div>
                   </div>
                 ))}

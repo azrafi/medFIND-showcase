@@ -49,7 +49,7 @@ const PUBLIC_NAV = [
   { label: 'Home', to: '/', end: true },
   { label: 'Medicines', to: '/medicines' },
   { label: 'Nearby', to: '/nearby' },
-  { label: 'Favourites', disabled: true },
+  { label: 'Favourites', to: '/favourites' },
 ];
 
 /** Patient / visitor layout: top navigation bar. */
@@ -105,7 +105,7 @@ const PANEL_NAV = {
   admin: [
     { label: 'Pharmacy Verification', to: '/admin/pharmacies' },
     { label: 'Complaints', to: '/admin/complaints' },
-    { label: 'Featured Pharmacies', disabled: true },
+    { label: 'Featured Pharmacies', to: '/admin/featured' },
     { label: 'Master Medicines', disabled: true },
   ],
 };
