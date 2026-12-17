@@ -21,4 +21,6 @@ module.exports = {
   Complaint: require('./Complaint'),
   // Member 4: Low-Stock & Expiry Alerts
   Alert: require('./Alert'),
+  // Member 4: AI Medicine Information
+  MedicineInfo: require('./MedicineInfo'),
 };
