@@ -2,6 +2,7 @@ const cron = require('node-cron');
 const env = require('../config/env');
 const { refreshAllStock } = require('../services/inventory.service');
 const { expireOverdueReservations } = require('../services/reservationStatus.service');
+const { scanAlerts } = require('../services/alert.service');
 
 /**
  * node-cron jobs, keyed by name. Each entry returns a scheduled task with a stop() method.
@@ -21,6 +22,12 @@ const JOBS = {
       const { expiredCount } = await expireOverdueReservations();
       if (expiredCount) console.log(`[cron] expired ${expiredCount} overdue reservation(s)`);
     }),
+  // Member 4: raise low-stock / near-expiry / expired alerts (every hour at minute 10, after the stock refresh)
+  stockAlerts: () =>
+    cron.schedule('10 * * * *', async () => {
+      const { created, autoResolved } = await scanAlerts();
+      console.log(`[cron] stock alerts: ${created} new, ${autoResolved} closed automatically`);
+    }, { timezone: 'Asia/Dhaka' }),
 };
 
 function startJobs(names = Object.keys(JOBS)) {

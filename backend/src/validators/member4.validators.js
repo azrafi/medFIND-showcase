@@ -84,7 +84,21 @@ const complaintStatus = z.object({
 const suspend = z.object({ reason: z.string().trim().min(5, 'reason must have at least 5 characters').max(500) });
 const reinstate = z.object({ note: z.string().trim().max(500).optional() });
 
+// ----- Feature 3: low-stock & expiry alerts -----
+const alertsQuery = z.object({
+  status: z.enum(['open', 'resolved', 'all']).default('open'),
+  type: z.enum(['LowStock', 'NearExpiry', 'Expired']).optional(),
+  ...pagination,
+});
+const resolveAlert = z.object({ note: z.string().trim().max(300).optional() });
+const stockLevelsQuery = z.object({ search: z.string().trim().max(100).optional() });
+const itemIdParam = z.object({ itemId: objectId('itemId') });
+const minStockLevel = z.object({
+  minStockLevel: z.coerce.number({ error: 'minStockLevel must be a number' }).int('minStockLevel must be a whole number').min(0, 'minStockLevel cannot be negative').max(100000),
+});
+
 module.exports = {
   registerPharmacy, resubmitLicence, adminPharmacyQuery, decision, reviewsQuery, createReview,
   fileComplaint, myComplaintsQuery, statusQuery, respond, complaintStatus, suspend, reinstate,
+  alertsQuery, resolveAlert, stockLevelsQuery, itemIdParam, minStockLevel,
 };

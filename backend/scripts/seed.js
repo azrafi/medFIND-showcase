@@ -6,7 +6,7 @@
  *
  * Run it only against a LOCAL TEST database (e.g. mongodb://127.0.0.1:27017/medfind_showcase), never the team's database.
  * WARNING: this deletes all documents in the users, pharmacies, mastermedicines, catalogitems,
- * counters, notifications, pricehistories, inventorybatches, reservations, searchlogs, reviews, areas and complaints collections of the database
+ * counters, notifications, pricehistories, inventorybatches, reservations, searchlogs, reviews, areas, complaints and alerts collections of the database
  * in MONGODB_URI.
  *
  * Feature branches extend this file with their own sections (e.g. reservations).
@@ -19,6 +19,7 @@ const { Types } = require('mongoose');
 const { localParts, addDays } = require('../src/utils/helpers');
 const { recalculateRating } = require('../src/services/verification.service');
 const { recalculateStock } = require('../src/services/inventory.service');
+const { scanAlerts } = require('../src/services/alert.service');
 
 /** Deterministic ObjectIds so links and Postman requests keep working after every re-seed. */
 const oid = (key) => new Types.ObjectId(crypto.createHash('md5').update(`medfind:${key}`).digest('hex').slice(0, 24));
@@ -416,6 +417,16 @@ async function main() {
     history: [{ action: 'filed', status: 'Open', by: patient._id, at: days(-1) }],
   });
 
+  // ---------- Member 4: Low-Stock & Expiry Alerts (fake) ----------
+  // Alerts come from the real scan over Member 1's demo stock: low-stock items (Fexo 120, Ace, Seclo 20, ...),
+  // batches expiring within 30 days (Ace Syrup, Sergel 20, Azithrocin 500) and expired batches (NP-2301, SC-2201, LS-2210).
+  const alertScan = await scanAlerts();
+  // one alert the owner already dealt with, so the Resolved tab has an example
+  await M.Alert.updateOne(
+    { type: 'Expired', 'details.batchNumber': 'NP-2301' },
+    { $set: { resolved: true, resolvedAt: hoursAgo(3), resolvedBy: 'owner', resolutionNote: 'Expired strips removed from the shelf and returned to the supplier. (demo)' } }
+  );
+
   console.log('Seed complete.');
   console.log('\nDemo accounts (FAKE, development only), password:', DEMO_PASSWORD);
   console.log(`  patient: ${patient.email}`);
@@ -434,6 +445,7 @@ async function main() {
   console.log('\nComplaints:');
   for (const c of [cOpen, cReview, cDismissed, cResolvedB1, cResolvedB2, cOpenB]) console.log(`  ${c.code}  ${c.issueType}  ${c.status}  (${c.pharmacy.equals(pharmacyB._id) ? pharmacyB.name : pharmacy.name})`);
   console.log(`  ${pharmacyB.name} (owner ${ownerB.email}): 2 of 3 valid complaints needed for suspension; resolve ${cOpenB.code} to reach 3`);
+  console.log(`\nStock alerts: ${alertScan.created} raised by the scan (NP-2301 marked resolved by the owner)`);
 }
 
 main()
