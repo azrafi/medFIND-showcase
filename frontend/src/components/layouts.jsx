@@ -105,6 +105,7 @@ const PANEL_NAV = {
   admin: [
     { label: 'Pharmacy Verification', to: '/admin/pharmacies' },
     { label: 'Complaints', to: '/admin/complaints' },
+    { label: 'AI Medicine Info', to: '/admin/medicine-info' },
     { label: 'Featured Pharmacies', disabled: true },
     { label: 'Master Medicines', disabled: true },
   ],

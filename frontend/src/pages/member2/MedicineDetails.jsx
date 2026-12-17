@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useApi } from '../../lib/useApi';
 import { priceRange, taka, timeAgo } from '../../lib/format';
+import { AiMedicineInfo } from '../member4/AdminMedicineInfo'; // Member 4 - Feature 4
 import { Badge, Breadcrumbs, Card, EmptyState, ErrorBox, LinkButton, Loading, Notice, Select, Stars, StatusBadge, VerifiedBadge } from '../../components/ui';
 
 export default function MedicineDetails() {
@@ -39,6 +40,9 @@ export default function MedicineDetails() {
           </div>
         </div>
       </Card>
+
+      {/* Member 4 - AI Medicine Information: renders nothing until an admin publishes a summary */}
+      <AiMedicineInfo medicineId={m.id} />
 
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>

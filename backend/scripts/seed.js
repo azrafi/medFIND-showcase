@@ -6,7 +6,7 @@
  *
  * Run it only against a LOCAL TEST database (e.g. mongodb://127.0.0.1:27017/medfind_showcase), never the team's database.
  * WARNING: this deletes all documents in the users, pharmacies, mastermedicines, catalogitems,
- * counters, notifications, pricehistories, inventorybatches, reservations, searchlogs, reviews, areas, complaints and alerts collections of the database
+ * counters, notifications, pricehistories, inventorybatches, reservations, searchlogs, reviews, areas, complaints, alerts and medicineinfos collections of the database
  * in MONGODB_URI.
  *
  * Feature branches extend this file with their own sections (e.g. reservations).
@@ -20,6 +20,7 @@ const { localParts, addDays } = require('../src/utils/helpers');
 const { recalculateRating } = require('../src/services/verification.service');
 const { recalculateStock } = require('../src/services/inventory.service');
 const { scanAlerts } = require('../src/services/alert.service');
+const ai = require('../src/services/ai.service');
 
 /** Deterministic ObjectIds so links and Postman requests keep working after every re-seed. */
 const oid = (key) => new Types.ObjectId(crypto.createHash('md5').update(`medfind:${key}`).digest('hex').slice(0, 24));
@@ -427,6 +428,31 @@ async function main() {
     { $set: { resolved: true, resolvedAt: hoursAgo(3), resolvedBy: 'owner', resolutionNote: 'Expired strips removed from the shelf and returned to the supplier. (demo)' } }
   );
 
+  // ---------- Member 4: AI Medicine Information (fake, demo generator, no API key needed) ----------
+  async function aiInfo(brand, status, { editUses, note } = {}) {
+    const m = med(brand);
+    // always the offline demo text, so seeding never calls Gemini (even when GEMINI_API_KEY is set)
+    const content = ai.cleanContent(ai.demoSummary(m));
+    const aiModel = 'demo-template';
+    if (editUses) content.uses = editUses;
+    const flags = ai.safetyCheck(content);
+    const history = [{ action: 'generated', by: admin._id, at: days(-3), note: 'demo generator' }];
+    if (status !== 'Pending') history.push({ action: status.toLowerCase(), by: admin._id, at: days(-2), note });
+    return M.MedicineInfo.create({
+      medicine: m._id, content, status, source: 'demo', aiModel, flags, generatedBy: admin._id, generatedAt: days(-3),
+      ...(status !== 'Pending' ? { reviewedBy: admin._id, reviewedAt: days(-2), reviewNote: note } : {}),
+      history,
+    });
+  }
+  const infos = [
+    await aiInfo('Napa', 'Published'),
+    await aiInfo('Fexo 120', 'Published'),
+    await aiInfo('Seclo 20', 'Pending'),
+    // contains a dose instruction on purpose: the safety check flags it and Publish is blocked until it is edited
+    await aiInfo('Moxacil 500', 'Pending', { editUses: ['Bacterial infections such as chest, ear and throat infections', 'Take 1 capsule three times a day for 7 days'] }),
+    await aiInfo('Alatrol', 'Rejected', { note: 'Side effects list is too short. Regenerate. (demo)' }),
+  ];
+
   console.log('Seed complete.');
   console.log('\nDemo accounts (FAKE, development only), password:', DEMO_PASSWORD);
   console.log(`  patient: ${patient.email}`);
@@ -446,6 +472,8 @@ async function main() {
   for (const c of [cOpen, cReview, cDismissed, cResolvedB1, cResolvedB2, cOpenB]) console.log(`  ${c.code}  ${c.issueType}  ${c.status}  (${c.pharmacy.equals(pharmacyB._id) ? pharmacyB.name : pharmacy.name})`);
   console.log(`  ${pharmacyB.name} (owner ${ownerB.email}): 2 of 3 valid complaints needed for suspension; resolve ${cOpenB.code} to reach 3`);
   console.log(`\nStock alerts: ${alertScan.created} raised by the scan (NP-2301 marked resolved by the owner)`);
+  console.log('AI medicine summaries:');
+  for (const i of infos) console.log(`  ${meds.find((m) => m._id.equals(i.medicine)).brandName}  ${i.status}${i.flags.length ? `  (${i.flags.length} safety flag${i.flags.length === 1 ? "" : "s"})` : ''}`);
 }
 
 main()
