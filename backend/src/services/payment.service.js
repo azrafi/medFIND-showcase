@@ -5,7 +5,8 @@
  *  - Only Confirmed / Ready-for-pickup reservations can be paid, only by the patient who made them.
  *  - "advance" = 30% of the total (at least Tk 100); allowed only before anything is paid.
  *  - "full"    = whatever is still unpaid (the whole total, or the rest after an advance).
- *  - "Pay at pharmacy" just records the patient's choice; no money moves online.
+ *  - "Pay at pharmacy" just records the patient's choice; no money moves online. After an advance it is
+ *    possible for a rest that is too small to pay online; amountPaid then stays above 0.
  *  - A payment is marked Success only after the server asks Stripe about it
  *    (the browser redirect alone could be faked).
  *  - The pharmacy owner can refund a Success payment; it becomes Refunded.
@@ -47,15 +48,18 @@ function amountsFor(r) {
     canPayOnline: payable && remaining >= MIN_ONLINE,
     advance: payable && r.amountPaid === 0 && advance < r.totalPrice ? advance : null,
     full: payable && remaining >= MIN_ONLINE ? remaining : null,
-    canPayAtPharmacy: payable && r.amountPaid === 0 && r.paymentStatus !== 'PayAtPharmacy',
+    canPayAtPharmacy: payable && (r.amountPaid === 0 || remaining < MIN_ONLINE) && r.paymentStatus !== 'PayAtPharmacy',
   };
 }
+
+/** Amount the patient chose to pay in person at pickup, or 0 (also once the reservation is finished). */
+const dueAtPharmacy = (r) => (PAYABLE.includes(r.status) && r.paymentStatus === 'PayAtPharmacy' ? amountsFor(r).remaining : 0);
 
 function summary(r) {
   return {
     id: r._id, code: r.code, status: r.status, paymentStatus: r.paymentStatus,
     medicine: r.medicineSnapshot, pharmacy: r.pharmacySnapshot, quantity: r.quantity,
-    unitPrice: r.unitPrice, totalPrice: r.totalPrice, amountPaid: r.amountPaid, pickupAt: r.pickupAt,
+    unitPrice: r.unitPrice, totalPrice: r.totalPrice, amountPaid: r.amountPaid, dueAtPharmacy: dueAtPharmacy(r), pickupAt: r.pickupAt,
   };
 }
 
