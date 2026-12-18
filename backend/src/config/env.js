@@ -45,5 +45,15 @@ module.exports = {
     minValidComplaints: int('SUSPENSION_MIN_VALID_COMPLAINTS', 3),
     windowDays: int('SUSPENSION_WINDOW_DAYS', 30),
   },
+  // Member 4 - Low-Stock & Expiry Alerts: a batch is "near expiry" within this many days
+  alerts: {
+    nearExpiryDays: int('ALERT_NEAR_EXPIRY_DAYS', 30),
+  },
+  // Member 4 - AI Medicine Information: empty key = demo generator (no network call)
+  ai: {
+    geminiApiKey: process.env.GEMINI_API_KEY || '',
+    geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
+    timeoutMs: int('AI_TIMEOUT_MS', 20000),
+  },
   cronEnabled: process.env.CRON_ENABLED !== 'false',
 };

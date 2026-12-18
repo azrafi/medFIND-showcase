@@ -12,7 +12,8 @@ import StockOverview from './pages/member1/StockOverview';
 import AddBatch from './pages/member1/AddBatch';
 import MedicineBatches from './pages/member1/MedicineBatches';
 import ExpiryInventory from './pages/member1/ExpiryInventory';
-// Member 2 - Abdullah Al Zahur Rafi: Medicine Details & Reservation Request, Reservation Status Tracking
+// Member 2 - Abdullah Al Zahur Rafi: Medicine Details & Reservation Request, Reservation Status Tracking,
+// Reservation History & Reorder
 import MedicineDetails from './pages/member2/MedicineDetails';
 import ReservationForm from './pages/member2/ReservationForm';
 import RequestSubmitted from './pages/member2/RequestSubmitted';
@@ -20,11 +21,14 @@ import MyReservations from './pages/member2/MyReservations';
 import ReservationTimeline from './pages/member2/ReservationTimeline';
 import OwnerInbox from './pages/member2/OwnerInbox';
 import OwnerReservationDetail from './pages/member2/OwnerReservationDetail';
+import ReservationHistory from './pages/member2/ReservationHistory';
+import OwnerReservationHistory from './pages/member2/OwnerReservationHistory';
 // Member 3 - Abdullah Al Muqit: Medicine Search & Filter, Nearby Pharmacies & Sorting
 import Home from './pages/member3/Home';
 import SearchResults from './pages/member3/SearchResults';
 import Nearby from './pages/member3/Nearby';
-// Member 4 - Md Didarul Islam Nayan: Pharmacy Verification & Reviews, Complaints & Disputes
+// Member 4 - Md Didarul Islam Nayan: Pharmacy Verification & Reviews, Complaints & Disputes,
+// Low-Stock & Expiry Alerts, AI Medicine Information
 import PharmacyProfile from './pages/member4/PharmacyProfile';
 import WriteReview from './pages/member4/WriteReview';
 import OwnerPharmacy from './pages/member4/OwnerPharmacy';
@@ -34,6 +38,8 @@ import FileComplaint from './pages/member4/FileComplaint';
 import MyComplaints, { ComplaintDetail } from './pages/member4/MyComplaints';
 import OwnerComplaints from './pages/member4/OwnerComplaints';
 import AdminComplaints, { AdminComplaintReview } from './pages/member4/AdminComplaints';
+import OwnerAlerts from './pages/member4/OwnerAlerts';
+import AdminMedicineInfo, { AdminMedicineInfoReview } from './pages/member4/AdminMedicineInfo';
 
 const patient = (el) => <RequireRole roles={['patient']}>{el}</RequireRole>;
 
@@ -57,6 +63,7 @@ export default function App() {
         <Route path="pharmacies/:id" element={<PharmacyProfile />} />
         <Route path="pharmacies/:id/review" element={patient(<WriteReview />)} />
         <Route path="reservations" element={patient(<MyReservations />)} />
+        <Route path="reservations/history" element={patient(<ReservationHistory />)} />
         <Route path="reservations/:id" element={patient(<ReservationTimeline />)} />
         <Route path="reservations/:id/submitted" element={patient(<RequestSubmitted />)} />
         <Route path="complaints" element={patient(<MyComplaints />)} />
@@ -80,8 +87,10 @@ export default function App() {
         <Route path="stock/expiry" element={<ExpiryInventory />} />
         <Route path="stock/:itemId/batches" element={<MedicineBatches />} />
         <Route path="reservations" element={<OwnerInbox />} />
+        <Route path="reservations/history" element={<OwnerReservationHistory />} />
         <Route path="reservations/:id" element={<OwnerReservationDetail />} />
         <Route path="complaints" element={<OwnerComplaints />} />
+        <Route path="alerts" element={<OwnerAlerts />} />
         <Route path="*" element={<NotFound />} />
       </Route>
 
@@ -92,6 +101,8 @@ export default function App() {
         <Route path="pharmacies/:id" element={<AdminVerifyPharmacy />} />
         <Route path="complaints" element={<AdminComplaints />} />
         <Route path="complaints/:id" element={<AdminComplaintReview />} />
+        <Route path="medicine-info" element={<AdminMedicineInfo />} />
+        <Route path="medicine-info/:medicineId" element={<AdminMedicineInfoReview />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

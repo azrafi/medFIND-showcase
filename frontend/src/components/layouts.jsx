@@ -100,11 +100,12 @@ const PANEL_NAV = {
     { label: 'Stock & Expiry', to: '/owner/stock' },
     { label: 'Reservations', to: '/owner/reservations' },
     { label: 'Complaints', to: '/owner/complaints' },
-    { label: 'Alerts', disabled: true },
+    { label: 'Alerts', to: '/owner/alerts' },
   ],
   admin: [
     { label: 'Pharmacy Verification', to: '/admin/pharmacies' },
     { label: 'Complaints', to: '/admin/complaints' },
+    { label: 'AI Medicine Info', to: '/admin/medicine-info' },
     { label: 'Featured Pharmacies', disabled: true },
     { label: 'Master Medicines', disabled: true },
   ],

@@ -150,7 +150,7 @@ Expected: the first POST returns 201 and the new rating; sending it again return
 
 ## Demo data
 
-Everything in the seed is fake and for development only. This feature adds to the shared seed: one admin, three owners (`pending.owner`, `rejected.owner`, `new.owner`), a Pending pharmacy and a Rejected pharmacy; for reviews, two reviewer patients, three Collected reservations at Demo Pharmacy (`R-1003` for the demo patient, unreviewed; `R-1004` and `R-1005` for the reviewers) and two reviews. Reservation codes come from the shared reservation counter, so new reservation requests continue at `R-1009`. Demo Pharmacy stays Verified.
+Everything in the seed is fake and for development only. This feature adds to the shared seed: one admin, three owners (`pending.owner`, `rejected.owner`, `new.owner`), a Pending pharmacy and a Rejected pharmacy; for reviews, two reviewer patients, three Collected reservations at Demo Pharmacy (`R-1003` for the demo patient, unreviewed; `R-1004` and `R-1005` for the reviewers) and two reviews. Reservation codes come from the shared reservation counter, so new reservation requests continue at `R-1013`. Demo Pharmacy stays Verified.
 
 ## Known limitations
 
