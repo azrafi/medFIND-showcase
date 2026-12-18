@@ -117,7 +117,7 @@ Demo accounts (fake, password `DemoPass-123`): `patient@example.test`, `owner@ex
 
 In the app:
 
-1. Log in as `patient@example.test` and open **My reservations**. The tabs show R-1001 to R-1003 and R-1006 to R-1008 (see Demo data). Open `R-1007` to see the rejection reason, and `R-1006` to see that it cannot be cancelled.
+1. Log in as `patient@example.test` and open **My reservations**. The tabs show R-1001 to R-1003 and R-1006 to R-1012 (see Demo data). Open `R-1007` to see the rejection reason, and `R-1006` to see that it cannot be cancelled.
 2. Reserve Moxacil 500 (or cancel `R-1001` and reserve Napa again). The "Request sent" page loads with the new code.
 3. Log in as `owner@example.test` and open **Reservations**. Open `R-1002` (Fexo 120 x 5, Confirmed), then click **Mark ready for pickup** and **Mark as collected**. The page shows the batches used, and Fexo 120 stock drops from 15 to 10 in the catalog.
 4. Reject a Pending request. The reason is required.
@@ -157,4 +157,6 @@ Everything in the seed is fake and for development only. Reservations at Demo Ph
 | `R-1007` | demo patient | Seclo 20 x 2 | Rejected | Reason: Out of stock, with a message |
 | `R-1008` | demo patient | Fexo 120 x 3 | Cancelled | Cancelled by the patient; holds nothing |
 
-Codes come from the shared reservation counter, so new requests continue at `R-1009`. Because `R-1001`, `R-1002` and `R-1006` are active, the demo patient cannot reserve Napa, Fexo 120 or Fenadin 120 again until they are finished.
+`R-1009` to `R-1012` are more finished reservations, described in [Reservation History & Reorder](reservation_history-reorder.md).
+
+Codes come from the shared reservation counter, so new requests continue at `R-1013`. Because `R-1001`, `R-1002` and `R-1006` are active, the demo patient cannot reserve Napa, Fexo 120 or Fenadin 120 again until they are finished.
