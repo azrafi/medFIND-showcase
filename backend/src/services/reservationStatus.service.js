@@ -5,7 +5,7 @@ const { pageMeta, startOfLocalDay, medicineName } = require('../utils/helpers');
 const { withTransaction } = require('./transaction');
 const inventory = require('./inventory.service');
 const { notify } = require('./notification.service');
-const { closeOpenPayments } = require('./payment.service');
+const { closeOpenPayments, paymentInfo } = require('./payment.service');
 const templates = require('./emailTemplates');
 
 const { STATUS_LABELS, ACTIVE_STATUSES } = Reservation;
@@ -82,7 +82,7 @@ async function myReservations(patient, { tab = 'all', page, limit, skip }) {
 }
 
 async function getReservation(user, id) {
-  const { r, isOwner } = await loadForUser(user, id);
+  const { r, isPatient, isOwner } = await loadForUser(user, id);
   const data = {
     ...summary(r),
     medicineDetails: r.medicineSnapshot,
@@ -96,6 +96,7 @@ async function getReservation(user, id) {
     history: r.statusHistory.map((h) => ({ status: h.status, label: STATUS_LABELS[h.status], at: h.at, note: h.note })),
     canCancel: CANCELLABLE.includes(r.status) && !r.amountPaid,
     cancelBlockedReason: CANCELLABLE.includes(r.status) && r.amountPaid > 0 ? PAID_MESSAGE : null,
+    payment: { ...paymentInfo(r), canPay: isPatient && paymentInfo(r).canPay }, // only the patient pays
     pharmacyDetails: { name: r.pharmacy.name, address: `${r.pharmacy.address.line}, ${r.pharmacy.address.area}`, phone: r.pharmacy.phone },
   };
   if (isOwner || user.role === 'admin') {

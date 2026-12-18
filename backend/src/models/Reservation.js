@@ -60,7 +60,7 @@ const reservationSchema = new mongoose.Schema(
     collectedAt: Date,
     reviewed: { type: Boolean, default: false },
     // Member 1 - Online Payment: kept in step with the Payment collection by payment.service
-    paymentStatus: { type: String, enum: ['Unpaid', 'PayAtPharmacy', 'AdvancePaid', 'Paid'], default: 'Unpaid' },
+    paymentStatus: { type: String, enum: ['Unpaid', 'PayAtPharmacy', 'AdvancePaid', 'Paid', 'Refunded'], default: 'Unpaid' },
     amountPaid: { type: Number, default: 0, min: 0 },
     openPayment: { type: mongoose.Schema.Types.ObjectId, ref: 'Payment' }, // latest online payment started, see claimPayment
   },

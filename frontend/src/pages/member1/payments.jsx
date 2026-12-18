@@ -7,13 +7,31 @@ import { fullDateTime, taka } from '../../lib/format';
 import OwnerGate from '../../components/OwnerGate';
 import { Badge, Button, Card, EmptyState, ErrorBox, InfoRows, LinkButton, Loading, Modal, Notice, PageHeader, Table } from '../../components/ui';
 
-const PAY_TONE = { Unpaid: 'gray', PayAtPharmacy: 'amber', AdvancePaid: 'blue', Paid: 'green' };
-const PAY_LABEL = { Unpaid: 'Unpaid', PayAtPharmacy: 'Pay at pharmacy', AdvancePaid: 'Advance paid', Paid: 'Paid' };
+const PAY_TONE = { Unpaid: 'gray', PayAtPharmacy: 'amber', AdvancePaid: 'blue', Paid: 'green', Refunded: 'blue' };
+const PAY_LABEL = { Unpaid: 'Unpaid', PayAtPharmacy: 'Pay at pharmacy', AdvancePaid: 'Advance paid', Paid: 'Paid', Refunded: 'Refunded' };
 const TX_TONE = { Pending: 'gray', Success: 'green', Failed: 'red', Cancelled: 'amber', Refunded: 'blue' };
 
 const payLabel = (status, amountPaid) => (status === 'PayAtPharmacy' && amountPaid > 0 ? 'Advance paid, rest at pharmacy' : PAY_LABEL[status] || status);
 export const PayBadge = ({ status, amountPaid }) => <Badge tone={PAY_TONE[status]}>{payLabel(status, amountPaid)}</Badge>;
 const TxBadge = ({ status }) => <Badge tone={TX_TONE[status]}>{status}</Badge>;
+
+/** Payment status on the patient's and the owner's reservation page. `reservation` comes from GET /reservations/:id. */
+export function PaymentCard({ reservation: r, owner }) {
+  const p = r.payment;
+  const open = ['Pending', 'Confirmed', 'ReadyForPickup'].includes(r.status);
+  return (
+    <Card title="Payment" action={<PayBadge status={p.status} amountPaid={p.amountPaid} />}>
+      <InfoRows rows={[
+        ['Total', taka(r.totalPrice)],
+        ['Paid online', taka(p.amountPaid)],
+        p.dueAtPharmacy > 0 ? ['To pay at pharmacy', taka(p.dueAtPharmacy)] : open && p.remaining > 0 && ['Remaining', taka(p.remaining)],
+      ]} />
+      {p.canPay && <LinkButton to={`/reservations/${r.id}/pay`} className="mt-3">Pay</LinkButton>}
+      {!owner && r.status === 'Pending' && <p className="mt-2 text-sm text-slate-500">You can pay once the pharmacy confirms your reservation.</p>}
+      {owner && p.amountPaid > 0 && <LinkButton to="/owner/payments" size="sm" variant="secondary" className="mt-3">View or refund in Payments</LinkButton>}
+    </Card>
+  );
+}
 
 /** Patient: reservations that can be paid (/payments) */
 export function MyPayments() {

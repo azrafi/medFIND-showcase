@@ -6,6 +6,7 @@ import { useApi } from '../../lib/useApi';
 import { dateTime, fullDateTime, taka } from '../../lib/format';
 import OwnerGate from '../../components/OwnerGate';
 import { Button, Card, ErrorBox, Field, InfoRows, Loading, Modal, Notice, PageHeader, Select, StatusBadge, Textarea } from '../../components/ui';
+import { PaymentCard } from '../member1/payments';
 
 const NEXT_LABEL = { Confirmed: 'Confirm availability', ReadyForPickup: 'Mark ready for pickup', Collected: 'Mark as collected' };
 const REASONS = ['Out of stock', 'Prescription required', 'Invalid prescription', 'Pharmacy closed at pickup time', 'Other'];
@@ -97,6 +98,7 @@ export default function OwnerReservationDetail() {
               </Notice>
             )}
           </Card>
+          <PaymentCard reservation={data} owner />
           <Card title="History">
             <ol className="space-y-3">
               {data.history.map((h, i) => (

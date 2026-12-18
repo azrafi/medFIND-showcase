@@ -29,10 +29,11 @@ const BUSY = 'A payment page is already being opened for this reservation. Pleas
 
 const round2 = (n) => Math.round(n * 100) / 100;
 
+/** The payment status after a payment or a refund changed the amount. */
 function paymentStatusFor(reservation, amountPaid) {
   if (amountPaid >= reservation.totalPrice) return 'Paid';
   if (amountPaid > 0) return 'AdvancePaid';
-  return reservation.paymentStatus === 'PayAtPharmacy' ? 'PayAtPharmacy' : 'Unpaid';
+  return reservation.paymentStatus === 'PayAtPharmacy' ? 'PayAtPharmacy' : 'Refunded'; // only a refund brings it back to 0
 }
 
 /** What the patient can pay right now. */
@@ -61,6 +62,12 @@ function summary(r) {
     medicine: r.medicineSnapshot, pharmacy: r.pharmacySnapshot, quantity: r.quantity,
     unitPrice: r.unitPrice, totalPrice: r.totalPrice, amountPaid: r.amountPaid, dueAtPharmacy: dueAtPharmacy(r), pickupAt: r.pickupAt,
   };
+}
+
+/** Payment part of the reservation pages (Reservation Status Tracking). */
+function paymentInfo(r) {
+  const { paid, remaining, canPayOnline, canPayAtPharmacy } = amountsFor(r);
+  return { status: r.paymentStatus, amountPaid: paid, remaining, dueAtPharmacy: dueAtPharmacy(r), canPay: canPayOnline || canPayAtPharmacy };
 }
 
 async function ownReservation(user, reservationId) {
@@ -314,7 +321,13 @@ async function refund(p) {
     );
     if (!updated) return null;
     const r = await Reservation.findById(p.reservation).session(session);
-    if (updated.refundReason) return { payment: updated, reservation: r }; // never counted as paid
+    if (updated.refundReason) { // never counted as paid
+      if (r.amountPaid === 0) {
+        r.paymentStatus = paymentStatusFor(r, 0);
+        await r.save({ session });
+      }
+      return { payment: updated, reservation: r };
+    }
     r.amountPaid = round2(Math.max(r.amountPaid - p.amount, 0));
     r.paymentStatus = paymentStatusFor(r, r.amountPaid);
     await r.save({ session });
@@ -331,4 +344,4 @@ async function refund(p) {
   return Payment.findById(p._id);
 }
 
-module.exports = { paymentOptions, myReservations, startPayment, payAtPharmacy, closeOpenPayments, getPayment, handleReturn, handleCancel, ownerPayments, refundPayment };
+module.exports = { paymentOptions, myReservations, startPayment, payAtPharmacy, closeOpenPayments, paymentInfo, getPayment, handleReturn, handleCancel, ownerPayments, refundPayment };
