@@ -52,6 +52,7 @@ export default function ReservationTimeline() {
       reload();
     } catch (err) {
       setCancelError(err);
+      reload(); // e.g. a payment went through in another tab
     } finally {
       setBusy(false);
     }
@@ -96,6 +97,9 @@ export default function ReservationTimeline() {
             <LinkButton to={`/complaints/new?reservation=${data.id}`} variant="ghost">Report a problem</LinkButton>
           </div>
           {data.canCancel && <p className="text-sm text-slate-500">You can cancel until the reservation is Ready for pickup.</p>}
+          {data.cancelBlockedReason && (
+            <Notice tone="amber" title="Cancelling is not available">{data.cancelBlockedReason}{data.pharmacyDetails.phone && ` Phone: ${data.pharmacyDetails.phone}`}</Notice>
+          )}
         </div>
       </div>
 

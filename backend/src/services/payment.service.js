@@ -253,6 +253,7 @@ async function settle(payment, { close = false } = {}) {
   }
 }
 
+/** Records open payments that were already paid and closes the others, so an old Stripe tab cannot be paid any more. */
 async function closeOpenPayments(user, reservationId) {
   const open = await Payment.find({ reservation: reservationId, patient: user._id, status: 'Pending' });
   for (const payment of open) await settle(payment, { close: true });
@@ -326,4 +327,4 @@ async function refund(p) {
   return Payment.findById(p._id);
 }
 
-module.exports = { paymentOptions, myReservations, startPayment, payAtPharmacy, getPayment, handleReturn, handleCancel, ownerPayments, refundPayment };
+module.exports = { paymentOptions, myReservations, startPayment, payAtPharmacy, closeOpenPayments, getPayment, handleReturn, handleCancel, ownerPayments, refundPayment };
