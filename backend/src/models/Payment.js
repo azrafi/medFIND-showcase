@@ -23,7 +23,7 @@ const paymentSchema = new mongoose.Schema(
     cardType: String, // e.g. "VISA 4242"
     failReason: String,
     paidAt: Date,
-    refundReason: String, // set = money we must give back automatically; never counted in Reservation.amountPaid
+    refundReason: String, // set = money we must give back automatically; never counted in Reservation.amountPaid, shown to the patient
     refundRefId: String,
     refundedAt: Date,
   },

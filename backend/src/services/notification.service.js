@@ -56,9 +56,22 @@ function notifyPaymentConfirmed(patientId, payment) {
   }, { email: (user) => templates.paymentConfirmed(user, payment) });
 }
 
+/**
+ * In-app notification and email for a payment that was refunded automatically. Called once per payment by payment.service.
+ * @param {{ reservationId, code: string, pharmacy: string, amount: number, reason: string, tranId: string, refundedAt: Date }} payment
+ */
+function notifyPaymentRefunded(patientId, payment) {
+  return notify(patientId, {
+    type: 'payment',
+    title: `Payment refunded for ${payment.code}`,
+    message: `Your payment of Tk ${payment.amount} for reservation ${payment.code} was refunded. ${payment.reason}.`,
+    data: { reservationId: payment.reservationId },
+  }, { email: (user) => templates.paymentRefunded(user, payment) });
+}
+
 async function listForUser(userId, { unreadOnly = false } = {}) {
   const filter = { user: userId, ...(unreadOnly ? { read: false } : {}) };
   return Notification.find(filter).sort({ createdAt: -1 }).limit(50);
 }
 
-module.exports = { notify, sendEmail, listForUser, notifyPaymentConfirmed, emailMode: getMode() };
+module.exports = { notify, sendEmail, listForUser, notifyPaymentConfirmed, notifyPaymentRefunded, emailMode: getMode() };

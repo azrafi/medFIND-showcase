@@ -10,14 +10,15 @@
  *    (the browser redirect alone could be faked).
  *  - The pharmacy owner can refund a Success payment; it becomes Refunded.
  *  - Only one payment page per reservation can be open. The same choice again reopens that page.
- *  - A payment that would exceed the total is not counted: it is refunded automatically.
+ *  - A payment that would exceed the total, or that completes after the reservation was cancelled, rejected,
+ *    expired or collected, is not counted: it is refunded automatically and the patient is told.
  */
 const { Payment, Reservation } = require('../models');
 const ApiError = require('../utils/ApiError');
 const env = require('../config/env');
 const gateway = require('./stripe');
 const { withTransaction } = require('./transaction');
-const { notifyPaymentConfirmed } = require('./notification.service');
+const { notifyPaymentConfirmed, notifyPaymentRefunded } = require('./notification.service');
 
 const PAYABLE = ['Confirmed', 'ReadyForPickup'];
 const ADVANCE_RATE = 0.3;
@@ -181,6 +182,7 @@ const closeAs = (payment, status, failReason) => Payment.updateOne({ _id: paymen
 
 /** Why a completed payment cannot be kept, or null if it is fine. */
 function refundReasonFor(r, amount) {
+  if (!PAYABLE.includes(r.status)) return `The reservation was already ${Reservation.STATUS_LABELS[r.status].toLowerCase()}`;
   if (round2(r.amountPaid + amount) > r.totalPrice) return 'The reservation was already paid';
   return null;
 }
@@ -299,18 +301,28 @@ async function refund(p) {
     throw new ApiError(502, `Refund rejected by gateway: ${res.failure_reason || res.status}`);
   }
 
-  await withTransaction(async (session) => {
+  const refunded = await withTransaction(async (session) => {
     const updated = await Payment.findOneAndUpdate(
       { _id: p._id, status: 'Success' },
       { status: 'Refunded', refundRefId: res.id, refundedAt: new Date() },
       { new: true, session }
     );
-    if (!updated || updated.refundReason) return; // an automatic refund was never counted as paid
+    if (!updated) return null;
     const r = await Reservation.findById(p.reservation).session(session);
+    if (updated.refundReason) return { payment: updated, reservation: r }; // never counted as paid
     r.amountPaid = round2(Math.max(r.amountPaid - p.amount, 0));
     r.paymentStatus = paymentStatusFor(r, r.amountPaid);
     await r.save({ session });
+    return null; // the owner's own refund sends nothing
   });
+
+  // only for the call that recorded an automatic refund, so the patient is told once
+  if (refunded) {
+    const { payment, reservation: r } = refunded;
+    notifyPaymentRefunded(payment.patient, {
+      reservationId: r._id, code: r.code, pharmacy: r.pharmacySnapshot.name, amount: payment.amount, reason: payment.refundReason, tranId: payment.tranId, refundedAt: payment.refundedAt,
+    });
+  }
   return Payment.findById(p._id);
 }
 

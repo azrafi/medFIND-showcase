@@ -158,13 +158,18 @@ export function PaymentReceipt() {
     Success: ['green', 'Payment successful', 'Your payment was received and your reservation is marked as paid.'],
     Failed: ['red', 'Payment failed', p.failReason || 'The payment did not go through. You can try again.'],
     Cancelled: ['amber', 'Payment cancelled', 'You cancelled the payment. Nothing was charged.'],
-    Refunded: ['blue', 'Payment refunded', 'The pharmacy refunded this payment.'],
+    Refunded: ['blue', 'Payment refunded', p.refundReason ? `${p.refundReason}, so this payment was refunded automatically.` : 'The pharmacy refunded this payment.'],
     Pending: ['amber', 'Payment pending', 'We are waiting for the payment gateway.'],
   }[p.status];
+  const refundDue = p.status === 'Success' && p.refundReason;
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <Notice tone={banner[0]} title={banner[1]} className="print:hidden">{banner[2]}</Notice>
+      {refundDue ? (
+        <Notice tone="amber" title="Refund in progress" className="print:hidden">{p.refundReason}, so this payment is being refunded. Open this page again later to check.</Notice>
+      ) : (
+        <Notice tone={banner[0]} title={banner[1]} className="print:hidden">{banner[2]}</Notice>
+      )}
       <Card title="Payment receipt" action={<TxBadge status={p.status} />}>
         <InfoRows rows={[
           ['Transaction ID', <span key="t" className="font-mono">{p.tranId}</span>],
@@ -174,6 +179,7 @@ export function PaymentReceipt() {
           ['Method', p.cardType || '-'],
           ['Status', p.status],
           ['Date', fullDateTime(p.paidAt || p.createdAt)],
+          ...(p.refundReason ? [['Refund reason', p.refundReason]] : []),
           ...(p.refundedAt ? [['Refunded', fullDateTime(p.refundedAt)]] : []),
           ['Reservation', r.code],
           ['Medicine', `${r.medicine?.brandName} x${r.quantity}`],
@@ -185,7 +191,7 @@ export function PaymentReceipt() {
       </Card>
       <div className="flex flex-wrap gap-3 print:hidden">
         <Button variant="secondary" onClick={() => window.print()}>Print receipt</Button>
-        <LinkButton to={`/reservations/${r.id}/pay`}>{p.status === 'Success' ? 'Back to reservation' : 'Try again'}</LinkButton>
+        <LinkButton to={`/reservations/${r.id}/pay`}>{p.status === 'Success' || p.refundReason ? 'Back to reservation' : 'Try again'}</LinkButton>
       </div>
     </div>
   );
