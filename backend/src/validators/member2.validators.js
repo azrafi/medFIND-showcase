@@ -1,5 +1,6 @@
-/** Member 2: Medicine Details & Reservation Request + Reservation Status Tracking + Reservation History & Reorder */
+/** Member 2: Medicine Details & Reservation Request + Reservation Status Tracking + Reservation History & Reorder + Email Notifications */
 const { z, objectId, pagination, boolFlag } = require('./common');
+const { register } = require('./auth.validators');
 const { REJECTION_REASONS } = require('../models/Reservation');
 
 // ----- Feature 1 -----
@@ -48,7 +49,13 @@ const reorder = createReservation.omit({ medicineId: true, pharmacyId: true }).e
   expectedUnitPrice: z.coerce.number({ error: 'expectedUnitPrice must be a number' }).min(0),
 });
 
+// ----- Feature 4 -----
+const token = z.string({ error: 'token is required' }).regex(/^[a-f0-9]{64}$/, 'This link is not complete. Please open it from the email again.');
+const verifyEmail = z.object({ token });
+const forgotPassword = register.pick({ email: true });
+const resetPassword = register.pick({ password: true }).extend({ token }); // same password rules as registering
+
 module.exports = {
   detailsQuery, availabilityQuery, createReservation, myReservationsQuery, cancel, inboxQuery, advanceStatus, reject,
-  historyQuery, reorder, objectId,
+  historyQuery, reorder, verifyEmail, forgotPassword, resetPassword, objectId,
 };
