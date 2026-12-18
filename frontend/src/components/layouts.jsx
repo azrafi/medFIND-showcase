@@ -20,7 +20,7 @@ function UserMenu() {
   const navigate = useNavigate();
   if (!user) return null;
   const links = user.role === 'patient'
-    ? [['My reservations', '/reservations'], ['My complaints', '/complaints']]
+    ? [['My reservations', '/reservations'], ['My payments', '/payments'], ['My complaints', '/complaints']]
     : [['Dashboard', homeFor(user.role)]];
   return (
     <div className="relative">
@@ -99,6 +99,7 @@ const PANEL_NAV = {
     { label: 'Medicine Catalog', to: '/owner/catalog' },
     { label: 'Stock & Expiry', to: '/owner/stock' },
     { label: 'Reservations', to: '/owner/reservations' },
+    { label: 'Payments', to: '/owner/payments' },
     { label: 'Complaints', to: '/owner/complaints' },
     { label: 'Alerts', to: '/owner/alerts' },
   ],
