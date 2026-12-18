@@ -16,4 +16,14 @@ const imageUpload = multer({
   },
 });
 
-module.exports = { imageUpload, MAX_BYTES };
+/** Member 1 - Bulk Inventory Update: one CSV or .xlsx file, kept in memory and parsed by utils/sheet.js. */
+const sheetUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_BYTES, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    if (!/\.(csv|xlsx)$/i.test(file.originalname || '')) return cb(ApiError.badRequest('Upload a .csv or .xlsx file'));
+    cb(null, true);
+  },
+});
+
+module.exports = { imageUpload, sheetUpload, MAX_BYTES };

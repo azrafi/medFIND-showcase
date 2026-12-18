@@ -362,6 +362,56 @@ async function main() {
     await nearbyPharmacy('d', 'Nearby Demo Pharmacy D', 'Dhanmondi', 23.7465, 90.375, 44, '09:00', '22:00', [['Napa', 1.15, 150, 30, 12]]),
   ];
 
+  // ---------- Member 2: reservation history & reorder (fake) ----------
+  // More finished reservations for the history filters, each showing a different reorder case.
+  // Codes come from the reservation Counter. Finished reservations hold no stock.
+  async function finishedReservation(at, brand, qty, status, dayOffset, finalSteps, { unitPrice, ...extra } = {}) {
+    const seqNo = await M.Counter.next('reservation', 1000);
+    const m = med(brand);
+    const catalogItem = await M.CatalogItem.findById(oid(`item:${at.pharmacy.name}:${brand}`));
+    const price = unitPrice ?? catalogItem.price;
+    const pickupAt = localAt(dayOffset, '18:00');
+    const hours = (h) => new Date(pickupAt.getTime() + h * 3600 * 1000);
+    return M.Reservation.create({
+      code: `R-${seqNo}`, patient: patient._id, pharmacy: at.pharmacy._id, catalogItem: catalogItem._id, medicine: m._id,
+      medicineSnapshot: { brandName: m.brandName, genericName: m.genericName, strength: m.strength, dosageForm: m.dosageForm, manufacturer: m.manufacturer, requiresPrescription: m.requiresPrescription },
+      pharmacySnapshot: { name: at.pharmacy.name, area: at.pharmacy.address.area },
+      quantity: qty, unitPrice: price, totalPrice: Number((price * qty).toFixed(2)),
+      pickupAt, pickupDeadline: new Date(pickupAt.getTime() + env.reservation.graceMinutes * 60000),
+      status, createdAt: hours(-26),
+      statusHistory: [{ status: 'Pending', by: patient._id, at: hours(-26), note: 'Request sent' }, ...finalSteps(hours, at.owner)],
+      ...(status === 'Collected' ? { collectedAt: pickupAt } : {}),
+      ...extra,
+    });
+  }
+  const collectedSteps = (hours, by) => [
+    { status: 'Confirmed', by: by._id, at: hours(-25), note: 'Availability confirmed' },
+    { status: 'ReadyForPickup', by: by._id, at: hours(-2), note: 'Ready for pickup' },
+    { status: 'Collected', by: by._id, at: hours(0), note: 'Collected by patient' },
+  ];
+  const demoPharmacy = { pharmacy, owner };
+  const rxMessage = 'This is a prescription-only medicine. Please attach a prescription. (demo)';
+  const rHistory = [
+    // the price went from 0.90 to 1.00 since then (price history below)
+    await finishedReservation(nearbyDemo[1], 'Napa', 20, 'Collected', -10, collectedSteps, { unitPrice: 0.9 }),
+    // 20 were collected then, only 12 are in stock now
+    await finishedReservation(nearbyDemo[0], 'Fexo 120', 20, 'Collected', -13, collectedSteps),
+    // same price, enough stock: a plain reorder
+    await finishedReservation(demoPharmacy, 'Alatrol', 10, 'Expired', -15, (hours) => [
+      { status: 'Expired', at: hours(env.reservation.graceMinutes / 60), note: 'Pickup deadline passed' },
+    ]),
+    // prescription-only: a reorder needs a new prescription image
+    await finishedReservation(demoPharmacy, 'Moxacil 500', 10, 'Rejected', -17, (hours, by) => [
+      { status: 'Rejected', by: by._id, at: hours(-24), note: `Prescription required: ${rxMessage}` },
+    ], { rejection: { reason: 'Prescription required', message: rxMessage } }),
+  ];
+  const napaAtB = oid(`item:${nearbyDemo[1].pharmacy.name}:Napa`);
+  await M.PriceHistory.updateOne({ catalogItem: napaAtB, source: 'catalog-add' }, { newPrice: 0.9 });
+  await M.PriceHistory.create({
+    catalogItem: napaAtB, pharmacy: nearbyDemo[1].pharmacy._id, oldPrice: 0.9, newPrice: 1,
+    changedBy: nearbyDemo[1].owner._id, source: 'catalog-edit', changedAt: hoursAgo(20),
+  });
+
   // ---------- Member 4: Complaints & Disputes (fake) ----------
   // Codes (C-201, C-202, ...) come from the complaint Counter. Only RESOLVED complaints from the last 30 days count
   // towards suspension (3 needed): Nearby Demo Pharmacy B has 2 plus one Open complaint, so resolving that one live
@@ -467,7 +517,7 @@ async function main() {
   console.log('\nMedicines:');
   for (const m of meds) console.log(`  ${m._id}  ${m.brandName} ${m.strength}${m.requiresPrescription ? '  (prescription required)' : ''}`);
   console.log('\nReservations:');
-  for (const r of [rPending, rConfirmed, rReviewable, rReviewerOne, rReviewerTwo, rReady, rRejected, rCancelled]) console.log(`  ${r.code}  ${r.medicineSnapshot.brandName} x ${r.quantity}  ${r.status}`);
+  for (const r of [rPending, rConfirmed, rReviewable, rReviewerOne, rReviewerTwo, rReady, rRejected, rCancelled, ...rHistory]) console.log(`  ${r.code}  ${r.medicineSnapshot.brandName} x ${r.quantity}  ${r.status}`);
   console.log('\nComplaints:');
   for (const c of [cOpen, cReview, cDismissed, cResolvedB1, cResolvedB2, cOpenB]) console.log(`  ${c.code}  ${c.issueType}  ${c.status}  (${c.pharmacy.equals(pharmacyB._id) ? pharmacyB.name : pharmacy.name})`);
   console.log(`  ${pharmacyB.name} (owner ${ownerB.email}): 2 of 3 valid complaints needed for suspension; resolve ${cOpenB.code} to reach 3`);

@@ -4,6 +4,7 @@ const ApiError = require('../utils/ApiError');
 const { escapeRegex, pageMeta, medicineName } = require('../utils/helpers');
 const { withTransaction } = require('./transaction');
 const inventory = require('./inventory.service');
+const { readSheet } = require('../utils/sheet');
 
 const STATUS_FILTERS = {
   in_stock: { $expr: { $gt: ['$stockQuantity', '$minStockLevel'] } },
@@ -157,4 +158,124 @@ async function priceHistory(pharmacy, itemId) {
   return { item: formatItem(item), history };
 }
 
-module.exports = { searchMasterList, listCatalog, getCatalogItem, addToCatalog, updateCatalogItem, removeCatalogItem, priceHistory, formatItem };
+// ----- Module 3: Bulk Inventory Update (CSV / Excel) -----
+const MAX_BULK_ROWS = 1000;
+const norm = (s) => String(s ?? '').toLowerCase().replace(/[\s_-]+/g, '');
+/** Accepted header names (after norm) for each field. */
+const COLUMNS = {
+  brandName: ['brandname', 'brand', 'medicine', 'medicinename', 'name'],
+  strength: ['strength'],
+  dosageForm: ['dosageform', 'form'],
+  manufacturer: ['manufacturer', 'company'],
+  price: ['price', 'sellingprice', 'unitprice'],
+  stockQuantity: ['stockquantity', 'stock', 'quantity', 'qty'],
+  minStockLevel: ['minstocklevel', 'minstock'],
+};
+
+function parseNumber(raw, label, { int = false, min, max }) {
+  if (raw === undefined || String(raw).trim() === '') return undefined;
+  const n = Number(String(raw).trim());
+  if (!Number.isFinite(n)) throw new Error(`${label} must be a number`);
+  if (int && !Number.isInteger(n)) throw new Error(`${label} must be a whole number`);
+  if (n < min || n > max) throw new Error(`${label} must be between ${min} and ${max}`);
+  return n;
+}
+
+/**
+ * Adds or updates many catalog medicines from a spreadsheet. Each row is matched to the master list by
+ * brand name + strength (dosage form / manufacturer columns narrow ambiguous matches) and applied in its own
+ * transaction, so one bad row never blocks the others. Price changes are recorded with source "bulk-import".
+ * dryRun = preview only: validates and matches every row, writes nothing.
+ */
+async function bulkImport(pharmacy, user, file, { dryRun = false } = {}) {
+  if (!file) throw ApiError.badRequest('Attach a .csv or .xlsx file in the "file" field');
+  const sheet = readSheet(file).filter((r) => r.some((c) => String(c).trim() !== ''));
+  if (sheet.length < 2) throw ApiError.badRequest('The file has no data rows');
+  if (sheet.length - 1 > MAX_BULK_ROWS) throw ApiError.badRequest(`At most ${MAX_BULK_ROWS} rows per file`);
+
+  const header = sheet[0].map(norm);
+  const col = {};
+  for (const [field, names] of Object.entries(COLUMNS)) col[field] = header.findIndex((h) => names.includes(h));
+  const missing = ['brandName', 'strength'].filter((f) => col[f] < 0);
+  if (col.price < 0 && col.stockQuantity < 0) missing.push('price or stockQuantity');
+  if (missing.length) throw ApiError.badRequest(`Missing column(s): ${missing.join(', ')}`);
+
+  const masters = await MasterMedicine.find({ isActive: true });
+  const seen = new Set();
+  const results = [];
+
+  for (let i = 1; i < sheet.length; i += 1) {
+    const cells = sheet[i];
+    const get = (f) => (col[f] >= 0 ? String(cells[col[f]] ?? '').trim() : '');
+    const row = { row: i + 1, brandName: get('brandName'), strength: get('strength') };
+    try {
+      if (!row.brandName || !row.strength) throw new Error('brandName and strength are required');
+      const price = parseNumber(get('price'), 'price', { min: 0.01, max: 100000 });
+      const stockQuantity = parseNumber(get('stockQuantity'), 'stockQuantity', { int: true, min: 0, max: 1000000 });
+      const minStockLevel = parseNumber(get('minStockLevel'), 'minStockLevel', { int: true, min: 0, max: 1000000 });
+      if (price === undefined && stockQuantity === undefined) throw new Error('Provide a price or a stock quantity');
+
+      const form = norm(get('dosageForm'));
+      const maker = norm(get('manufacturer'));
+      const matches = masters.filter((m) => norm(m.brandName) === norm(row.brandName) && norm(m.strength) === norm(row.strength)
+        && (!form || norm(m.dosageForm) === form) && (!maker || norm(m.manufacturer) === maker));
+      if (matches.length === 0) throw new Error('Not found in the master medicine list');
+      if (matches.length > 1) throw new Error('Matches several master medicines; add a dosageForm or manufacturer column');
+      const medicine = matches[0];
+      if (seen.has(String(medicine._id))) throw new Error('Duplicate of an earlier row in this file');
+      seen.add(String(medicine._id));
+      row.medicine = medicineName(medicine);
+
+      // preview values (also shown after applying)
+      const current = await CatalogItem.findOne({ pharmacy: pharmacy._id, medicine: medicine._id, isActive: true }, 'price stockQuantity');
+      if (!current && price === undefined) throw new Error('New medicine: price is required');
+      Object.assign(row, {
+        currentPrice: current ? current.price : null, newPrice: price ?? current.price,
+        currentStock: current ? current.stockQuantity : null, newStock: stockQuantity ?? (current ? current.stockQuantity : 0),
+      });
+      if (dryRun) {
+        const changes = [];
+        if (current && row.newPrice !== current.price) changes.push(`price ${current.price} → ${row.newPrice}`);
+        if (current && row.newStock !== current.stockQuantity) changes.push(`stock ${current.stockQuantity} → ${row.newStock}`);
+        results.push({ ...row, status: current ? 'updated' : 'added', message: current ? changes.join(', ') || 'No changes' : 'Will be added to catalog' });
+        continue;
+      }
+
+      const outcome = await withTransaction(async (session) => {
+        let item = await CatalogItem.findOne({ pharmacy: pharmacy._id, medicine: medicine._id }).session(session);
+        const isNew = !item || !item.isActive;
+        if (isNew && price === undefined) throw new Error('New medicine: price is required');
+        const changes = [];
+        const oldPrice = item && item.isActive ? item.price : null;
+
+        if (!item) {
+          [item] = await CatalogItem.create([{ pharmacy: pharmacy._id, medicine: medicine._id, price, minStockLevel: minStockLevel ?? 10, stockQuantity: 0 }], { session });
+        } else {
+          if (!item.isActive) item.isActive = true;
+          if (price !== undefined) item.price = price;
+          if (minStockLevel !== undefined) item.minStockLevel = minStockLevel;
+          item.lastUpdatedAt = new Date();
+          await item.save({ session });
+        }
+        if (price !== undefined && price !== oldPrice) {
+          await PriceHistory.create([{ catalogItem: item._id, pharmacy: pharmacy._id, oldPrice, newPrice: price, changedBy: user._id, source: 'bulk-import' }], { session });
+          if (!isNew) changes.push(`price ${oldPrice} → ${price}`);
+        }
+        if (stockQuantity !== undefined) {
+          const before = item.stockQuantity;
+          const after = await inventory.setStockLevel(item, stockQuantity, session);
+          if (!isNew && after !== before) changes.push(`stock ${before} → ${after}`);
+        }
+        return { status: isNew ? 'added' : 'updated', message: isNew ? 'Added to catalog' : changes.join(', ') || 'No changes' };
+      });
+      results.push({ ...row, ...outcome });
+    } catch (err) {
+      results.push({ ...row, status: 'rejected', message: err.message });
+    }
+  }
+
+  const count = (s) => results.filter((r) => r.status === s).length;
+  return { summary: { total: results.length, added: count('added'), updated: count('updated'), rejected: count('rejected') }, rows: results };
+}
+
+module.exports = { bulkImport, searchMasterList, listCatalog, getCatalogItem, addToCatalog, updateCatalogItem, removeCatalogItem, priceHistory, formatItem };
