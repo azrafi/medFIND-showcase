@@ -156,9 +156,28 @@ function paymentConfirmed(user, { reservationId, code, pharmacy, amount, type, t
   };
 }
 
+function paymentRefunded(user, { reservationId, code, pharmacy, amount, reason, tranId, refundedAt }) {
+  return {
+    subject: `Payment refunded for reservation ${code}`,
+    html: layout({
+      title: 'Payment refunded',
+      name: user.name,
+      paragraphs: [`We could not use your payment for reservation ${code}, so the full amount was refunded to your card. You do not have to do anything.`],
+      rows: [
+        ['Reason', reason],
+        ['Pharmacy', pharmacy],
+        ['Amount refunded', money(amount)],
+        ['Transaction ID', tranId],
+        ['Refunded at', dateTime(refundedAt)],
+      ],
+      button: { label: 'View reservation', path: `/reservations/${reservationId}` },
+    }),
+  };
+}
+
 /** Used by sendEmail(to, subject) when the caller has no content of its own. */
 function simple(subject) {
   return layout({ title: subject, paragraphs: ['Log in to MedFind BD to see the details.'], button: { label: 'Open MedFind BD', path: '/' } });
 }
 
-module.exports = { escapeHtml, verifyEmail, resetPassword, newReservation, reservationStatus, complaintUpdate, paymentConfirmed, simple };
+module.exports = { escapeHtml, verifyEmail, resetPassword, newReservation, reservationStatus, complaintUpdate, paymentConfirmed, paymentRefunded, simple };

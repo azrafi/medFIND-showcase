@@ -5,6 +5,7 @@ import { api } from '../../lib/api';
 import { useApi } from '../../lib/useApi';
 import { dateTime, fullDateTime, taka } from '../../lib/format';
 import { Button, Card, ErrorBox, InfoRows, LinkButton, Loading, Modal, Notice, PageHeader, StatusBadge, Textarea, cx } from '../../components/ui';
+import { PaymentCard } from '../member1/payments';
 
 const WAITING = { Confirmed: 'Waiting for the pharmacy', ReadyForPickup: 'Waiting for the pharmacy', Collected: 'Pick up before the deadline' };
 
@@ -52,6 +53,7 @@ export default function ReservationTimeline() {
       reload();
     } catch (err) {
       setCancelError(err);
+      reload(); // e.g. a payment went through in another tab
     } finally {
       setBusy(false);
     }
@@ -89,6 +91,7 @@ export default function ReservationTimeline() {
               data.prescriptionUrl && ['Prescription', <a key="p" href={data.prescriptionUrl} target="_blank" rel="noreferrer" className="text-brand-700 underline">View image</a>],
             ]} />
           </Card>
+          <PaymentCard reservation={data} />
           <div className="flex flex-wrap gap-3">
             {data.canCancel && <Button variant="danger" onClick={() => setCancelOpen(true)}>Cancel reservation</Button>}
             <LinkButton to="/reservations" variant="secondary">Back</LinkButton>
@@ -96,6 +99,9 @@ export default function ReservationTimeline() {
             <LinkButton to={`/complaints/new?reservation=${data.id}`} variant="ghost">Report a problem</LinkButton>
           </div>
           {data.canCancel && <p className="text-sm text-slate-500">You can cancel until the reservation is Ready for pickup.</p>}
+          {data.cancelBlockedReason && (
+            <Notice tone="amber" title="Cancelling is not available">{data.cancelBlockedReason}{data.pharmacyDetails.phone && ` Phone: ${data.pharmacyDetails.phone}`}</Notice>
+          )}
         </div>
       </div>
 

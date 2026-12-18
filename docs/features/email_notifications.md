@@ -2,7 +2,7 @@
 
 Module 3, Member 2 (Abdullah Al Zahur Rafi).
 
-MedFind BD sends emails for account verification, password reset, new reservation requests, reservation status changes, complaint updates and payment confirmations. Emails go through the **EmailJS REST API**, the external API integration of this feature.
+MedFind BD sends emails for account verification, password reset, new reservation requests, reservation status changes, complaint updates, payment confirmations and automatic refunds. Emails go through the **EmailJS REST API**, the external API integration of this feature.
 
 ## Why EmailJS and not SendGrid
 
@@ -22,6 +22,7 @@ The requirement names SendGrid, but SendGrid no longer has a free plan, and the 
 | Complaint update | A complaint is filed, answered or changes status; a pharmacy is suspended or reinstated | The same person who gets the in-app notification | `/complaints/:id` for patients, `/owner/complaints` or `/owner/pharmacy` for owners |
 | Stock alert (**off by default**) | New low-stock or expiry alerts, only if `EMAIL_STOCK_ALERTS=true` | Pharmacy owner | Home page |
 | Payment received | An online payment (advance, full or the rest) is recorded as successful, see [below](#payment-confirmation) | Patient | `/reservations/:id` |
+| Payment refunded | An online payment was refunded automatically, because the reservation was already paid or closed | Patient | `/reservations/:id`, with the reason |
 
 These stay in-app only, to save the monthly quota: reservation collected, reservation cancelled by the patient, pharmacy verification decisions, and stock alerts unless they are switched on (an hourly job creates them).
 
@@ -58,7 +59,7 @@ Set these in `backend/.env` (placeholders are in `backend/.env.example`), then r
 | `EMAILJS_PUBLIC_KEY` | Public key of the account |
 | `EMAILJS_PRIVATE_KEY` | Private key of the account. Secret: never commit it or use it in the frontend |
 | `EMAIL_STOCK_ALERTS` | `true` also emails stock alerts. Default `false` |
-| `APP_BASE_URL` | Address of the website, used for links in emails, e.g. `http://localhost:5173` |
+| `APP_BASE_URL` | Address of the website, used for links in emails, e.g. `http://localhost:5173`. Must be the same value as `FRONTEND_URL` ([Online Payment](online_payment.md)) |
 
 ## EmailJS setup
 
@@ -109,7 +110,7 @@ The login page has a **Forgot password?** link.
 |---|---|
 | Sending (EmailJS, modes, queue) | `backend/src/services/email.service.js` |
 | Email content | `backend/src/services/emailTemplates.js` |
-| In-app record + email | `backend/src/services/notification.service.js` (`notify`, `sendEmail`, `listForUser`, `notifyPaymentConfirmed`) |
+| In-app record + email | `backend/src/services/notification.service.js` (`notify`, `sendEmail`, `listForUser`, `notifyPaymentConfirmed`, `notifyPaymentRefunded`) |
 | Verification and reset | `backend/src/services/accountEmail.service.js`, `controllers/emailNotifications.controller.js`, `routes/emailNotifications.routes.js` |
 | Validation | `backend/src/validators/member2.validators.js` (Feature 4 section) |
 | Models | `backend/src/models/EmailToken.js` (new), `User.js` (`emailVerified`) |
@@ -130,7 +131,9 @@ Without it, the notification is in-app only. The exception is type `complaint_up
 
 `settle()` in `backend/src/services/payment.service.js` (Member 1's Online Payment) calls `notifyPaymentConfirmed(patientId, payment)` with the reservation ID and code, pharmacy name, amount, type (`advance` or `full`), transaction ID and paid time. It stores the in-app notification and sends the email.
 
-It is called **after** the transaction that records the payment as Success, and only by the call that recorded it. If Stripe sends the browser back twice, or the receipt page is refreshed, no second email is sent. An advance and the later rest are two payments, so each gets its own email. Failed and cancelled payments, "pay at pharmacy" and refunds send nothing. The payment code does not wait for the email, and a failing email does not affect the payment.
+It is called **after** the transaction that records the payment as Success, and only by the call that recorded it. If Stripe sends the browser back twice, or the receipt page is refreshed, no second email is sent. An advance and the later rest are two payments, so each gets its own email. Failed and cancelled payments, "pay at pharmacy" and refunds made by the owner send nothing. The payment code does not wait for the email, and a failing email does not affect the payment.
+
+A payment that had to be refunded automatically gets no confirmation. `refund()` calls `notifyPaymentRefunded(patientId, payment)` once instead, with the amount, the reason and the refund time.
 
 ## How to test
 

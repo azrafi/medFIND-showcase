@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 /**
  * Member 1 - Module 3: Online Payment (Stripe test mode).
  * One row per payment attempt for a reservation. Flow:
- *   Pending (sent to gateway) -> Success | Failed | Cancelled ; Success -> Refunded (by the pharmacy owner)
+ *   Pending (sent to gateway) -> Success | Failed | Cancelled ; Success -> Refunded (by the pharmacy owner, or automatically)
  */
 const PAYMENT_STATUSES = ['Pending', 'Success', 'Failed', 'Cancelled', 'Refunded'];
 
@@ -23,6 +23,7 @@ const paymentSchema = new mongoose.Schema(
     cardType: String, // e.g. "VISA 4242"
     failReason: String,
     paidAt: Date,
+    refundReason: String, // set = money we must give back automatically; never counted in Reservation.amountPaid, shown to the patient
     refundRefId: String,
     refundedAt: Date,
   },

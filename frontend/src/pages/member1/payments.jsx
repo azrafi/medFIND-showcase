@@ -7,12 +7,31 @@ import { fullDateTime, taka } from '../../lib/format';
 import OwnerGate from '../../components/OwnerGate';
 import { Badge, Button, Card, EmptyState, ErrorBox, InfoRows, LinkButton, Loading, Modal, Notice, PageHeader, Table } from '../../components/ui';
 
-const PAY_TONE = { Unpaid: 'gray', PayAtPharmacy: 'amber', AdvancePaid: 'blue', Paid: 'green' };
-const PAY_LABEL = { Unpaid: 'Unpaid', PayAtPharmacy: 'Pay at pharmacy', AdvancePaid: 'Advance paid', Paid: 'Paid' };
+const PAY_TONE = { Unpaid: 'gray', PayAtPharmacy: 'amber', AdvancePaid: 'blue', Paid: 'green', Refunded: 'blue' };
+const PAY_LABEL = { Unpaid: 'Unpaid', PayAtPharmacy: 'Pay at pharmacy', AdvancePaid: 'Advance paid', Paid: 'Paid', Refunded: 'Refunded' };
 const TX_TONE = { Pending: 'gray', Success: 'green', Failed: 'red', Cancelled: 'amber', Refunded: 'blue' };
 
-export const PayBadge = ({ status }) => <Badge tone={PAY_TONE[status]}>{PAY_LABEL[status] || status}</Badge>;
+const payLabel = (status, amountPaid) => (status === 'PayAtPharmacy' && amountPaid > 0 ? 'Advance paid, rest at pharmacy' : PAY_LABEL[status] || status);
+export const PayBadge = ({ status, amountPaid }) => <Badge tone={PAY_TONE[status]}>{payLabel(status, amountPaid)}</Badge>;
 const TxBadge = ({ status }) => <Badge tone={TX_TONE[status]}>{status}</Badge>;
+
+/** Payment status on the patient's and the owner's reservation page. `reservation` comes from GET /reservations/:id. */
+export function PaymentCard({ reservation: r, owner }) {
+  const p = r.payment;
+  const open = ['Pending', 'Confirmed', 'ReadyForPickup'].includes(r.status);
+  return (
+    <Card title="Payment" action={<PayBadge status={p.status} amountPaid={p.amountPaid} />}>
+      <InfoRows rows={[
+        ['Total', taka(r.totalPrice)],
+        ['Paid online', taka(p.amountPaid)],
+        p.dueAtPharmacy > 0 ? ['To pay at pharmacy', taka(p.dueAtPharmacy)] : open && p.remaining > 0 && ['Remaining', taka(p.remaining)],
+      ]} />
+      {p.canPay && <LinkButton to={`/reservations/${r.id}/pay`} className="mt-3">Pay</LinkButton>}
+      {!owner && r.status === 'Pending' && <p className="mt-2 text-sm text-slate-500">You can pay once the pharmacy confirms your reservation.</p>}
+      {owner && p.amountPaid > 0 && <LinkButton to="/owner/payments" size="sm" variant="secondary" className="mt-3">View or refund in Payments</LinkButton>}
+    </Card>
+  );
+}
 
 /** Patient: reservations that can be paid (/payments) */
 export function MyPayments() {
@@ -33,7 +52,7 @@ export function MyPayments() {
               <td className="px-5 py-3">{r.pharmacy?.name}</td>
               <td className="px-5 py-3">{taka(r.totalPrice)}</td>
               <td className="px-5 py-3">{taka(r.amountPaid)}</td>
-              <td className="px-5 py-3"><PayBadge status={r.paymentStatus} /></td>
+              <td className="px-5 py-3"><PayBadge status={r.paymentStatus} amountPaid={r.amountPaid} /></td>
               <td className="px-5 py-3"><LinkButton size="sm" variant={r.options.canPayOnline ? 'primary' : 'secondary'} to={`/reservations/${r.id}/pay`}>{r.options.canPayOnline ? 'Pay' : 'View'}</LinkButton></td>
             </tr>
           ))}
@@ -100,7 +119,7 @@ export function PayReservation() {
 
   return (
     <>
-      <PageHeader crumbs={[{ label: 'My payments', to: '/payments' }, { label: r.code }]} title={`Pay for reservation ${r.code}`} badge={<PayBadge status={r.paymentStatus} />} />
+      <PageHeader crumbs={[{ label: 'My payments', to: '/payments' }, { label: r.code }]} title={`Pay for reservation ${r.code}`} badge={<PayBadge status={r.paymentStatus} amountPaid={r.amountPaid} />} />
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Reservation">
           <InfoRows rows={[
@@ -112,6 +131,7 @@ export function PayReservation() {
             ['Total', taka(o.total)],
             ['Already paid', taka(o.paid)],
             ['Remaining', taka(o.remaining)],
+            r.dueAtPharmacy > 0 && ['To pay at pharmacy', taka(r.dueAtPharmacy)],
           ]} />
         </Card>
         <Card title="Choose how to pay">
@@ -127,16 +147,18 @@ export function PayReservation() {
               </Button>
             )}
             {o.canPayAtPharmacy && (
-              <Button className="w-full" variant="ghost" loading={busy === 'pharmacy'} disabled={Boolean(busy)} onClick={payLater}>Pay at pharmacy instead</Button>
+              <Button className="w-full" variant="ghost" loading={busy === 'pharmacy'} disabled={Boolean(busy)} onClick={payLater}>{o.paid > 0 ? `Pay the remaining ${taka(o.remaining)} at the pharmacy` : 'Pay at pharmacy instead'}</Button>
             )}
-            {!o.full && !o.advance && (
+            {!o.full && !o.advance && r.paymentStatus !== 'PayAtPharmacy' && (
               <Notice tone={r.paymentStatus === 'Paid' ? 'green' : 'amber'}>
                 {r.paymentStatus === 'Paid' ? 'This reservation is fully paid.'
-                  : o.remaining > 0 && o.remaining < o.minOnline ? `Online payment needs at least ${taka(o.minOnline, 0)}. Please pay at the pharmacy.`
+                  : o.remaining > 0 && o.remaining < o.minOnline ? `Online payment needs at least ${taka(o.minOnline, 0)}. Please pay ${o.paid > 0 ? 'the rest ' : ''}at the pharmacy.`
                     : 'Online payment opens once the pharmacy confirms your reservation.'}
               </Notice>
             )}
-            {r.paymentStatus === 'PayAtPharmacy' && <Notice tone="amber">You chose to pay at the pharmacy. You can still pay online above.</Notice>}
+            {r.paymentStatus === 'PayAtPharmacy' && (
+              <Notice tone="amber">You chose to pay {o.paid > 0 ? 'the remaining ' : ''}{taka(r.dueAtPharmacy)} at the pharmacy.{o.canPayOnline && ' You can still pay online above.'}</Notice>
+            )}
             <ErrorBox error={actionError} />
             <p className="text-xs text-slate-500">Payments run on Stripe in <b>test mode</b>: no real money is charged.</p>
           </div>
@@ -158,13 +180,18 @@ export function PaymentReceipt() {
     Success: ['green', 'Payment successful', 'Your payment was received and your reservation is marked as paid.'],
     Failed: ['red', 'Payment failed', p.failReason || 'The payment did not go through. You can try again.'],
     Cancelled: ['amber', 'Payment cancelled', 'You cancelled the payment. Nothing was charged.'],
-    Refunded: ['blue', 'Payment refunded', 'The pharmacy refunded this payment.'],
+    Refunded: ['blue', 'Payment refunded', p.refundReason ? `${p.refundReason}, so this payment was refunded automatically.` : 'The pharmacy refunded this payment.'],
     Pending: ['amber', 'Payment pending', 'We are waiting for the payment gateway.'],
   }[p.status];
+  const refundDue = p.status === 'Success' && p.refundReason;
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <Notice tone={banner[0]} title={banner[1]} className="print:hidden">{banner[2]}</Notice>
+      {refundDue ? (
+        <Notice tone="amber" title="Refund in progress" className="print:hidden">{p.refundReason}, so this payment is being refunded. Open this page again later to check.</Notice>
+      ) : (
+        <Notice tone={banner[0]} title={banner[1]} className="print:hidden">{banner[2]}</Notice>
+      )}
       <Card title="Payment receipt" action={<TxBadge status={p.status} />}>
         <InfoRows rows={[
           ['Transaction ID', <span key="t" className="font-mono">{p.tranId}</span>],
@@ -174,18 +201,20 @@ export function PaymentReceipt() {
           ['Method', p.cardType || '-'],
           ['Status', p.status],
           ['Date', fullDateTime(p.paidAt || p.createdAt)],
+          ...(p.refundReason ? [['Refund reason', p.refundReason]] : []),
           ...(p.refundedAt ? [['Refunded', fullDateTime(p.refundedAt)]] : []),
           ['Reservation', r.code],
           ['Medicine', `${r.medicine?.brandName} x${r.quantity}`],
           ['Pharmacy', r.pharmacy?.name],
           ['Reservation total', taka(r.totalPrice)],
           ['Total paid so far', taka(r.amountPaid)],
-          ['Payment status', PAY_LABEL[r.paymentStatus]],
+          r.dueAtPharmacy > 0 && ['To pay at pharmacy', taka(r.dueAtPharmacy)],
+          ['Payment status', payLabel(r.paymentStatus, r.amountPaid)],
         ]} />
       </Card>
       <div className="flex flex-wrap gap-3 print:hidden">
         <Button variant="secondary" onClick={() => window.print()}>Print receipt</Button>
-        <LinkButton to={`/reservations/${r.id}/pay`}>{p.status === 'Success' ? 'Back to reservation' : 'Try again'}</LinkButton>
+        <LinkButton to={`/reservations/${r.id}/pay`}>{p.status === 'Success' || p.refundReason ? 'Back to reservation' : 'Try again'}</LinkButton>
       </div>
     </div>
   );
