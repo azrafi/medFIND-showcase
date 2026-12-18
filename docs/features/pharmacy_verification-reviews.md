@@ -158,4 +158,4 @@ Everything in the seed is fake and for development only. This feature adds to th
 - Reviews cannot be edited or deleted, and owners cannot reply to them.
 - The licence document is only stored, not checked automatically. The admin compares it with the numbers by eye.
 - Suspension is shown in the queue but is set by the Complaints & Disputes feature (Module 2, see `complaints-disputes.md`).
-- Notifications are in-app only; email is disabled in the showcase.
+- Notifications about the verification decision are in-app only.

@@ -49,6 +49,8 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
 Leave the Cloudinary values empty: uploaded images are then saved in `backend/uploads`.
 
+Leave `EMAIL_MODE=log`: emails are then printed in the API console, including the links to verify an email or reset a password, and nothing is sent. To send real emails, see [docs/features/email_notifications.md](docs/features/email_notifications.md).
+
 ## 5. Fill the database and start the API
 
 ```powershell
@@ -56,7 +58,7 @@ npm run seed
 npm start
 ```
 
-Check http://localhost:5000/api/health. It should say the database is connected and list 11 features.
+Check http://localhost:5000/api/health. It should say the database is connected and list 12 features.
 
 ## 6. Start the website (second terminal)
 

@@ -27,7 +27,7 @@ Module 2, Member 2 (Abdullah Al Zahur Rafi).
   - The owner sees the batches used and the remaining stock.
   - Rejected, Cancelled and Expired reservations release their hold automatically. Batches are not touched.
 - **Reviews:** a Collected reservation becomes reviewable by the patient through Pharmacy Reviews (`reviewed` is set there).
-- **Notifications:** every status change creates an in-app notification. The patient is notified of Confirmed, Ready, Collected, Rejected and Expired. The owner is notified of a cancellation.
+- **Notifications:** every status change creates an in-app notification. The patient is notified of Confirmed, Ready, Collected, Rejected and Expired. The owner is notified of a cancellation. Confirmed, Ready, Rejected and Expired are also emailed ([Email Notifications](email_notifications.md)).
 
 ### Expiry
 

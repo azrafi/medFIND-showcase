@@ -17,7 +17,7 @@ Pharmacy owners set a minimum stock level for each medicine. The system raises d
   - A low-stock alert **cannot** be resolved while stock is still low (409). It closes by itself (`resolvedBy: system`) once stock is above the minimum again, after a restock or a lower minimum.
   - Open batch alerts also close by themselves when the batch is emptied or deleted.
 - **Minimum stock levels:** a table of the owner's medicines with current stock and minimum level. Saving a new minimum runs the scan at once, so the low-stock alert appears or disappears immediately.
-- **Notifications:** each scan sends the owner **one** in-app notification (type `stock_alert`) listing the new alerts, plus an email through `sendEmail()` (a stub that logs in the showcase).
+- **Notifications:** each scan sends the owner **one** in-app notification (type `stock_alert`) listing the new alerts. An email is sent as well only if `EMAIL_STOCK_ALERTS=true` (default `false`).
 
 ## API
 
@@ -77,5 +77,5 @@ The seed doesn't insert alerts. It runs the real `scanAlerts()` over Member 1's 
 
 ## Known limitations
 
-- Email is a stub in the showcase (`sendEmail` logs); the real SendGrid sending is Member 2's Email Notifications feature.
+- Alerts are in-app only by default, because the hourly scan could use up the monthly email quota. See [Email Notifications](email_notifications.md).
 - The scan runs hourly and when the owner opens the Alerts page. A stock change elsewhere shows up at the next of those, not instantly.
