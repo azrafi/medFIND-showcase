@@ -12,7 +12,7 @@ export default function OwnerInbox() {
   const c = data && data.counts;
   return (
     <>
-      <PageHeader title="Reservation requests" subtitle="Respond to requests from patients." />
+      <PageHeader title="Reservation requests" subtitle="Respond to requests from patients." actions={<LinkButton to="/owner/reservations/history" variant="secondary">Reservation history</LinkButton>} />
       {c && (
         <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
           <StatCard label="Pending" value={c.pending} tone="amber" />
