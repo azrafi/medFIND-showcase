@@ -44,7 +44,7 @@ async function notify(userId, { type, title, message, data }, { email = EMAIL_BY
 }
 
 /**
- * For the Online Payment feature (not on main yet): call it after a payment is stored as successful.
+ * In-app notification and email for a successful online payment. Called once per payment by payment.service.
  * @param {{ reservationId, code: string, pharmacy: string, amount: number, type?: string, tranId?: string, paidAt?: Date }} payment
  */
 function notifyPaymentConfirmed(patientId, payment) {

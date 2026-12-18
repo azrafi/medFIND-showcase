@@ -2,7 +2,7 @@
 
 Module 3, Member 2 (Abdullah Al Zahur Rafi).
 
-MedFind BD sends emails for account verification, password reset, new reservation requests, reservation status changes and complaint updates. A payment confirmation email is ready for the Online Payment feature to call. Emails go through the **EmailJS REST API**, the external API integration of this feature.
+MedFind BD sends emails for account verification, password reset, new reservation requests, reservation status changes, complaint updates and payment confirmations. Emails go through the **EmailJS REST API**, the external API integration of this feature.
 
 ## Why EmailJS and not SendGrid
 
@@ -21,7 +21,7 @@ The requirement names SendGrid, but SendGrid no longer has a free plan, and the 
 | Reservation expired | The pickup deadline passes (scheduled job, admin trigger, or a late status change) | Patient | `/reservations/:id` |
 | Complaint update | A complaint is filed, answered or changes status; a pharmacy is suspended or reinstated | The same person who gets the in-app notification | `/complaints/:id` for patients, `/owner/complaints` or `/owner/pharmacy` for owners |
 | Stock alert (**off by default**) | New low-stock or expiry alerts, only if `EMAIL_STOCK_ALERTS=true` | Pharmacy owner | Home page |
-| Payment received | Not connected yet, see [below](#payment-confirmation-for-member-1) | Patient | `/reservations/:id` |
+| Payment received | An online payment (advance, full or the rest) is recorded as successful, see [below](#payment-confirmation) | Patient | `/reservations/:id` |
 
 These stay in-app only, to save the monthly quota: reservation collected, reservation cancelled by the patient, pharmacy verification decisions, and stock alerts unless they are switched on (an hourly job creates them).
 
@@ -113,7 +113,7 @@ The login page has a **Forgot password?** link.
 | Verification and reset | `backend/src/services/accountEmail.service.js`, `controllers/emailNotifications.controller.js`, `routes/emailNotifications.routes.js` |
 | Validation | `backend/src/validators/member2.validators.js` (Feature 4 section) |
 | Models | `backend/src/models/EmailToken.js` (new), `User.js` (`emailVerified`) |
-| Triggers | `auth.controller.js` (register), `reservationRequest.service.js`, `reservationStatus.service.js`, `complaint.service.js` (existing `notify` calls), `alert.service.js` |
+| Triggers | `auth.controller.js` (register), `reservationRequest.service.js`, `reservationStatus.service.js`, `complaint.service.js` (existing `notify` calls), `payment.service.js` (`settle`), `alert.service.js` |
 | Registry | `backend/src/routes/features.js` (`emailNotifications`) |
 
 ### Sending an email from another feature
@@ -126,25 +126,11 @@ notify(userId, { type, title, message, data }, { email: (user) => ({ subject, ht
 
 Without it, the notification is in-app only. The exception is type `complaint_update`, which has its own email.
 
-### Payment confirmation (for Member 1)
+### Payment confirmation
 
-Online Payment is not on `main` yet. When it is, call this in `settle()` in `payment.service.js`, **after** the transaction has finished and only if the payment was updated there, so a page refresh does not send a second email:
+`settle()` in `backend/src/services/payment.service.js` (Member 1's Online Payment) calls `notifyPaymentConfirmed(patientId, payment)` with the reservation ID and code, pharmacy name, amount, type (`advance` or `full`), transaction ID and paid time. It stores the in-app notification and sends the email.
 
-```js
-const { notifyPaymentConfirmed } = require('./notification.service');
-
-notifyPaymentConfirmed(payment.patient, {
-  reservationId: reservation._id,
-  code: reservation.code,
-  pharmacy: reservation.pharmacySnapshot.name,
-  amount: payment.amount,
-  type: payment.type, // 'advance' or 'full'
-  tranId: payment.tranId,
-  paidAt: new Date(),
-});
-```
-
-It stores the in-app notification and sends the email. It never throws and does not need `await`.
+It is called **after** the transaction that records the payment as Success, and only by the call that recorded it. If Stripe sends the browser back twice, or the receipt page is refreshed, no second email is sent. An advance and the later rest are two payments, so each gets its own email. Failed and cancelled payments, "pay at pharmacy" and refunds send nothing. The payment code does not wait for the email, and a failing email does not affect the payment.
 
 ## How to test
 
