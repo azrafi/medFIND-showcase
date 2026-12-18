@@ -15,6 +15,7 @@ const ApiError = require('../utils/ApiError');
 const env = require('../config/env');
 const gateway = require('./stripe');
 const { withTransaction } = require('./transaction');
+const { notifyPaymentConfirmed } = require('./notification.service');
 
 const PAYABLE = ['Confirmed', 'ReadyForPickup'];
 const ADVANCE_RATE = 0.3;
@@ -164,19 +165,28 @@ async function settle(payment, { close = false } = {}) {
   }
 
   const card = s.payment_intent?.latest_charge?.payment_method_details?.card;
-  await withTransaction(async (session) => {
+  const confirmed = await withTransaction(async (session) => {
     // status: 'Pending' in the filter makes this run once even if the browser returns twice
     const updated = await Payment.findOneAndUpdate(
       { _id: payment._id, status: 'Pending' },
       { status: 'Success', paymentIntentId: s.payment_intent?.id, cardType: card ? `${card.brand.toUpperCase()} ${card.last4}` : 'Card', paidAt: new Date() },
       { new: true, session }
     );
-    if (!updated) return;
+    if (!updated) return null;
     const r = await Reservation.findById(payment.reservation).session(session);
     r.amountPaid = round2(r.amountPaid + payment.amount);
     r.paymentStatus = paymentStatusFor(r, r.amountPaid);
     await r.save({ session });
+    return { payment: updated, reservation: r };
   });
+
+  // after the transaction, and only for the call that recorded the payment: a repeated callback sends nothing
+  if (confirmed) {
+    const { payment: p, reservation: r } = confirmed;
+    notifyPaymentConfirmed(p.patient, {
+      reservationId: r._id, code: r.code, pharmacy: r.pharmacySnapshot.name, amount: p.amount, type: p.type, tranId: p.tranId, paidAt: p.paidAt,
+    });
+  }
 }
 
 async function closeOpenPayments(user, reservationId) {

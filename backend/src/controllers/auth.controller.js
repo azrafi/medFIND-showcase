@@ -4,6 +4,7 @@ const { User } = require('../models');
 const ApiError = require('../utils/ApiError');
 const { ok, created } = require('../utils/helpers');
 const { listForUser } = require('../services/notification.service');
+const { startVerification } = require('../services/accountEmail.service');
 
 function signToken(user) {
   return jwt.sign({ sub: String(user._id), role: user.role }, env.jwtSecret, { expiresIn: env.jwtExpiresIn });
@@ -11,7 +12,8 @@ function signToken(user) {
 
 async function register(req, res) {
   if (await User.exists({ email: req.body.email.toLowerCase() })) throw ApiError.conflict('An account with this email already exists');
-  const user = await User.create(req.body);
+  const user = await User.create({ ...req.body, emailVerified: false });
+  await startVerification(user); // creates the link; the email itself is sent in the background
   created(res, { user, token: signToken(user) }, 'Account created');
 }
 

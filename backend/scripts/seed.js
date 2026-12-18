@@ -6,7 +6,7 @@
  *
  * Run it only against a LOCAL TEST database (e.g. mongodb://127.0.0.1:27017/medfind_showcase), never the team's database.
  * WARNING: this deletes all documents in the users, pharmacies, mastermedicines, catalogitems,
- * counters, notifications, pricehistories, inventorybatches, reservations, searchlogs, reviews, areas, complaints, alerts and medicineinfos collections of the database
+ * counters, notifications, pricehistories, inventorybatches, reservations, searchlogs, reviews, areas, complaints, alerts, medicineinfos and emailtokens collections of the database
  * in MONGODB_URI.
  *
  * Feature branches extend this file with their own sections (e.g. reservations).

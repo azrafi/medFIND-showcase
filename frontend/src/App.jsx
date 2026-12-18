@@ -14,7 +14,7 @@ import MedicineBatches from './pages/member1/MedicineBatches';
 import ExpiryInventory from './pages/member1/ExpiryInventory';
 import { MyPayments, OwnerPayments, PaymentReceipt, PayReservation } from './pages/member1/payments';
 // Member 2 - Abdullah Al Zahur Rafi: Medicine Details & Reservation Request, Reservation Status Tracking,
-// Reservation History & Reorder
+// Reservation History & Reorder, Email Notifications
 import MedicineDetails from './pages/member2/MedicineDetails';
 import ReservationForm from './pages/member2/ReservationForm';
 import RequestSubmitted from './pages/member2/RequestSubmitted';
@@ -24,6 +24,9 @@ import OwnerInbox from './pages/member2/OwnerInbox';
 import OwnerReservationDetail from './pages/member2/OwnerReservationDetail';
 import ReservationHistory from './pages/member2/ReservationHistory';
 import OwnerReservationHistory from './pages/member2/OwnerReservationHistory';
+import VerifyEmail from './pages/member2/VerifyEmail';
+import ForgotPassword from './pages/member2/ForgotPassword';
+import ResetPassword from './pages/member2/ResetPassword';
 // Member 3 - Abdullah Al Muqit: Medicine Search & Filter, Nearby Pharmacies & Sorting
 import Home from './pages/member3/Home';
 import SearchResults from './pages/member3/SearchResults';
@@ -53,6 +56,10 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      {/* opened from links in emails (Member 2: Email Notifications) */}
+      <Route path="/verify-email" element={<VerifyEmail />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
 
       {/* patients and visitors */}
       <Route element={<PublicLayout />}>

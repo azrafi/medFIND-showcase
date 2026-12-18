@@ -37,7 +37,13 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
-  const value = useMemo(() => ({ user, ready, login, register, logout }), [user, ready, login, register, logout]);
+  /** Reloads the logged-in user, e.g. after the email was verified. Does nothing for visitors. */
+  const refreshUser = useCallback(async () => {
+    if (!getToken()) return;
+    await api('/auth/me').then((d) => setUser(d.user)).catch(() => {});
+  }, []);
+
+  const value = useMemo(() => ({ user, ready, login, register, logout, refreshUser }), [user, ready, login, register, logout, refreshUser]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

@@ -13,6 +13,8 @@ module.exports = {
   Payment: require('./Payment'),
   // Member 2: Medicine Details & Reservation Request
   Reservation: require('./Reservation'),
+  // Member 2: Email Notifications
+  EmailToken: require('./EmailToken'),
   // Member 3: Medicine Search & Filter
   SearchLog: require('./SearchLog'),
   // Member 3: Nearby Pharmacies & Sorting

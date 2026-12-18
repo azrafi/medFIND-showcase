@@ -31,9 +31,15 @@ module.exports = {
     apiKey: process.env.CLOUDINARY_API_KEY || '',
     apiSecret: process.env.CLOUDINARY_API_SECRET || '',
   },
-  sendgrid: {
-    apiKey: process.env.SENDGRID_API_KEY || '',
-    from: process.env.EMAIL_FROM || 'no-reply@medfind.example',
+  // Member 2 - Email Notifications: real sending needs mode "emailjs" and all four EmailJS values, otherwise emails are logged
+  email: {
+    mode: process.env.EMAIL_MODE || 'log',
+    serviceId: process.env.EMAILJS_SERVICE_ID || '',
+    templateId: process.env.EMAILJS_TEMPLATE_ID || '',
+    publicKey: process.env.EMAILJS_PUBLIC_KEY || '',
+    privateKey: process.env.EMAILJS_PRIVATE_KEY || '',
+    stockAlerts: process.env.EMAIL_STOCK_ALERTS === 'true',
+    appBaseUrl: (process.env.APP_BASE_URL || 'http://localhost:5173').replace(/\/+$/, ''),
   },
   timezoneOffset: process.env.TIMEZONE_OFFSET || '+06:00',
   reservation: {

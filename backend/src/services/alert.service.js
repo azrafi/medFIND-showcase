@@ -102,7 +102,7 @@ async function scanAlerts({ pharmacyId } = {}) {
     );
   }
 
-  // ----- 3. tell each owner about NEW alerts (one notification + one email per pharmacy) -----
+  // ----- 3. tell each owner about NEW alerts (one notification per pharmacy, plus an email if EMAIL_STOCK_ALERTS=true) -----
   const byPharmacy = new Map();
   for (const a of newAlerts) {
     const key = String(a.pharmacy);
@@ -116,7 +116,7 @@ async function scanAlerts({ pharmacyId } = {}) {
       const messages = byPharmacy.get(String(p._id));
       const title = `${messages.length} new stock alert${messages.length === 1 ? '' : 's'}`;
       notify(p.owner._id, { type: 'stock_alert', title, message: messages.slice(0, 3).join('; ') + (messages.length > 3 ? ' ...' : ''), data: { pharmacyId: p._id } });
-      sendEmail(p.owner.email, `MedFind: ${title} for ${p.name}`).catch(() => {});
+      if (env.email.stockAlerts) sendEmail(p.owner.email, `MedFind: ${title} for ${p.name}`).catch(() => {});
     }
   }
 
