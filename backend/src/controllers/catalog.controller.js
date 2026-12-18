@@ -34,4 +34,9 @@ async function priceHistory(req, res) {
   ok(res, await service.priceHistory(req.pharmacy, req.params.itemId), 'Price history');
 }
 
-module.exports = { searchMasterList, listCatalog, getCatalogItem, addToCatalog, updateCatalogItem, removeCatalogItem, priceHistory };
+async function bulkImport(req, res) {
+  const dryRun = req.query.dryRun === 'true';
+  ok(res, await service.bulkImport(req.pharmacy, req.user, req.file, { dryRun }), dryRun ? 'Bulk import preview' : 'Bulk import finished');
+}
+
+module.exports = { bulkImport, searchMasterList, listCatalog, getCatalogItem, addToCatalog, updateCatalogItem, removeCatalogItem, priceHistory };
