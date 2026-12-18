@@ -2,7 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { PanelLayout, PublicLayout, RequireRole } from './components/layouts';
 import { EmptyState, LinkButton } from './components/ui';
 import { Login, Register } from './pages/common/Auth';
-// Member 1 - Audrija Chowdhury: Medicine Catalog Management, Stock & Expiry Tracking
+// Member 1 - Audrija Chowdhury: Medicine Catalog Management, Stock & Expiry Tracking, Online Payment
 import CatalogList from './pages/member1/CatalogList';
 import AddMedicine from './pages/member1/AddMedicine';
 import EditMedicine from './pages/member1/EditMedicine';
@@ -12,6 +12,7 @@ import StockOverview from './pages/member1/StockOverview';
 import AddBatch from './pages/member1/AddBatch';
 import MedicineBatches from './pages/member1/MedicineBatches';
 import ExpiryInventory from './pages/member1/ExpiryInventory';
+import { MyPayments, OwnerPayments, PaymentReceipt, PayReservation } from './pages/member1/payments';
 // Member 2 - Abdullah Al Zahur Rafi: Medicine Details & Reservation Request, Reservation Status Tracking,
 // Reservation History & Reorder
 import MedicineDetails from './pages/member2/MedicineDetails';
@@ -66,6 +67,9 @@ export default function App() {
         <Route path="reservations/history" element={patient(<ReservationHistory />)} />
         <Route path="reservations/:id" element={patient(<ReservationTimeline />)} />
         <Route path="reservations/:id/submitted" element={patient(<RequestSubmitted />)} />
+        <Route path="payments" element={patient(<MyPayments />)} />
+        <Route path="reservations/:id/pay" element={patient(<PayReservation />)} />
+        <Route path="payments/:id" element={<RequireRole roles={['patient', 'owner']}><PaymentReceipt /></RequireRole>} />
         <Route path="complaints" element={patient(<MyComplaints />)} />
         <Route path="complaints/new" element={patient(<FileComplaint />)} />
         <Route path="complaints/:id" element={patient(<ComplaintDetail />)} />
@@ -89,6 +93,7 @@ export default function App() {
         <Route path="reservations" element={<OwnerInbox />} />
         <Route path="reservations/history" element={<OwnerReservationHistory />} />
         <Route path="reservations/:id" element={<OwnerReservationDetail />} />
+        <Route path="payments" element={<OwnerPayments />} />
         <Route path="complaints" element={<OwnerComplaints />} />
         <Route path="alerts" element={<OwnerAlerts />} />
         <Route path="*" element={<NotFound />} />

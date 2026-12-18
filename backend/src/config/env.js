@@ -55,5 +55,10 @@ module.exports = {
     geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
     timeoutMs: int('AI_TIMEOUT_MS', 20000),
   },
+  // Member 1 - Online Payment (Stripe test mode)
+  stripeSecretKey: process.env.STRIPE_SECRET_KEY || '',
+  // where the gateway sends the browser back to (backend) and where we then send it (frontend)
+  backendUrl: process.env.BACKEND_URL || `http://localhost:${int('PORT_ALL', 5000)}`,
+  frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
   cronEnabled: process.env.CRON_ENABLED !== 'false',
 };
