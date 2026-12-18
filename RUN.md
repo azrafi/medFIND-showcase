@@ -58,7 +58,7 @@ npm run seed
 npm start
 ```
 
-Check http://localhost:5000/api/health. It should say the database is connected and list 12 features.
+Check http://localhost:5000/api/health. It should say the database is connected and list 13 features.
 
 ## 6. Start the website (second terminal)
 
