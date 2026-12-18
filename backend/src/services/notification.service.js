@@ -7,8 +7,13 @@ const templates = require('./emailTemplates');
 const EMAIL_BY_TYPE = { complaint_update: templates.complaintUpdate };
 
 /** Sends one email in the background. Never rejects. Without html, a short "log in to see the details" email is sent. */
-async function sendEmail(to, subject, html = templates.simple(subject)) {
-  return deliver({ to, subject, html });
+async function sendEmail(to, subject, html) {
+  try {
+    return await deliver({ to, subject, html: html || templates.simple(subject) });
+  } catch (err) {
+    console.error('[email] failed:', err.message); // callers do not wait, so an error here must not escape
+    return { sent: false, mocked: false };
+  }
 }
 
 async function emailUser(userId, record, build) {
