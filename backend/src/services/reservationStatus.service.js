@@ -5,11 +5,15 @@ const { pageMeta, startOfLocalDay, medicineName } = require('../utils/helpers');
 const { withTransaction } = require('./transaction');
 const inventory = require('./inventory.service');
 const { notify } = require('./notification.service');
+const templates = require('./emailTemplates');
 
 const { STATUS_LABELS, ACTIVE_STATUSES } = Reservation;
 const FLOW = ['Pending', 'Confirmed', 'ReadyForPickup', 'Collected'];
 const OWNER_TRANSITIONS = { Pending: 'Confirmed', Confirmed: 'ReadyForPickup', ReadyForPickup: 'Collected' };
 const CANCELLABLE = ['Pending', 'Confirmed']; // "You can cancel until the reservation is Ready for pickup"
+
+/** Email to the patient about the new status (nothing is emailed for Collected). */
+const statusEmail = (r) => ({ email: (patient) => templates.reservationStatus(patient, r) });
 
 const PATIENT_TABS = {
   all: {},
@@ -138,11 +142,16 @@ async function loadOwnedReservation(pharmacy, id) {
   return r;
 }
 
-async function markExpired(r, session) {
+/** Returns false if the reservation was already closed, e.g. by the same job on another server: only one of them notifies. */
+async function markExpired(r) {
+  const { modifiedCount } = await Reservation.updateOne(
+    { _id: r._id, status: { $in: ACTIVE_STATUSES } },
+    { $set: { status: 'Expired' }, $push: { statusHistory: { status: 'Expired', note: 'Pickup deadline passed' } } }
+  );
+  if (!modifiedCount) return false;
   r.status = 'Expired';
-  r.statusHistory.push({ status: 'Expired', note: 'Pickup deadline passed' });
-  await r.save({ session });
-  notify(r.patient, { type: 'reservation_status', title: `Reservation ${r.code} expired`, message: `Reservation ${r.code} expired because it was not collected before the pickup deadline.`, data: { reservationId: r._id } });
+  notify(r.patient, { type: 'reservation_status', title: `Reservation ${r.code} expired`, message: `Reservation ${r.code} expired because it was not collected before the pickup deadline.`, data: { reservationId: r._id } }, statusEmail(r));
+  return true;
 }
 
 /** Owner moves a reservation one step forward: Pending -> Confirmed -> ReadyForPickup -> Collected. */
@@ -181,7 +190,7 @@ async function advanceStatus(owner, pharmacy, id, { status: requested, note }) {
     title: `Reservation ${r.code} is ${STATUS_LABELS[requested]}`,
     message: `Your reservation ${r.code} at ${r.pharmacySnapshot.name} is now ${STATUS_LABELS[requested]}.`,
     data: { reservationId: r._id },
-  });
+  }, statusEmail(r));
 
   const item = await CatalogItem.findById(r.catalogItem);
   return { ...summary(r), consumedBatches: requested === 'Collected' ? r.consumedBatches : undefined, remainingStock: item ? item.stockQuantity : undefined, nextStatus: OWNER_TRANSITIONS[r.status] || null };
@@ -205,15 +214,16 @@ async function rejectReservation(owner, pharmacy, id, { reason, message }) {
     title: `Reservation ${r.code} rejected`,
     message: `${r.pharmacySnapshot.name} rejected reservation ${r.code}. Reason: ${reason}.${message ? ` ${message}` : ''}`,
     data: { reservationId: r._id },
-  });
+  }, statusEmail(r));
   return { ...summary(r), rejection: r.rejection };
 }
 
 /** Scheduled job (node-cron) and admin trigger: expire active reservations whose pickup deadline has passed. */
 async function expireOverdueReservations() {
   const overdue = await Reservation.find({ status: { $in: ACTIVE_STATUSES }, pickupDeadline: { $lt: new Date() } });
-  for (const r of overdue) await markExpired(r);
-  return { expiredCount: overdue.length, codes: overdue.map((r) => r.code) };
+  const expired = [];
+  for (const r of overdue) if (await markExpired(r)) expired.push(r.code);
+  return { expiredCount: expired.length, codes: expired };
 }
 
 module.exports = {
