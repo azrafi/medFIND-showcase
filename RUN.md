@@ -19,7 +19,7 @@ Copy-Item .env.example .env
 
 ## 3. Start MongoDB as a replica set
 
-Writing a review uses a MongoDB transaction, and transactions only work on a replica set. Start one in its own terminal and leave it open:
+Collecting a reservation, paying online and writing a review use MongoDB transactions, and transactions only work on a replica set. Start one in its own terminal and leave it open:
 
 ```powershell
 New-Item -ItemType Directory -Force C:\data\rs0
@@ -50,6 +50,8 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 Leave the Cloudinary values empty: uploaded images are then saved in `backend/uploads`.
 
 Leave `EMAIL_MODE=log`: emails are then printed in the API console, including the links to verify an email or reset a password, and nothing is sent. To send real emails, see [docs/features/email_notifications.md](docs/features/email_notifications.md).
+
+To try online payment, set `STRIPE_SECRET_KEY` to the secret key of a Stripe **test** account (`sk_test_...`). Without it everything else works. `FRONTEND_URL` and `APP_BASE_URL` must be the same value. See [docs/features/online_payment.md](docs/features/online_payment.md) for the setup and test cards.
 
 ## 5. Fill the database and start the API
 
@@ -93,5 +95,6 @@ To reset everything to the starting data, stop the API and run `npm run seed` ag
 |---|---|
 | `Transaction numbers are only allowed on a replica set` | MongoDB is not running as a replica set: redo step 3 and check `MONGODB_URI` ends with `?replicaSet=rs0` |
 | `EADDRINUSE :5000` | Another API is already running; close it |
+| `Online payment is not configured` or `Payment gateway error: Invalid API Key` | Set `STRIPE_SECRET_KEY` to a Stripe test key and restart the API |
 | Website says it cannot reach the server | Start the API first (step 5) |
 | `Cannot find module ...` | Run `npm install` in that folder again |

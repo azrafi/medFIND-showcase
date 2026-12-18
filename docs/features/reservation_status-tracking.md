@@ -21,6 +21,8 @@ Module 2, Member 2 (Abdullah Al Zahur Rafi).
   - "My reservations" has tabs All, Active, Completed and Cancelled (Cancelled includes Rejected and Expired), with counts.
   - The reservation page shows the current status, a 4-step timeline with the time of each step, the full history, the rejection reason if there is one, and the pickup details.
   - The patient can **cancel** while the reservation is Pending or Confirmed. Once it is Ready for pickup, cancelling returns 409.
+  - A reservation with a successful online payment cannot be cancelled (409). The page shows a message to contact the pharmacy for a refund instead of the Cancel button. Cancelling an unpaid reservation also closes its open payment page, see [Online Payment](online_payment.md).
+  - The reservation page shows the payment status, and a Pay button where paying is allowed. The owner's page shows the status only.
 - **Stock:**
   - Confirmed and Ready-for-pickup reservations only **hold** stock, which lowers the reservable quantity shown to other patients.
   - **Collected** reduces the stock. In one MongoDB transaction the status becomes Collected, `collectedAt` is set, and the quantity is taken from the inventory batches that expire first (`inventory.service.consumeFEFO`). The catalog `stockQuantity` is recalculated from the batches.
@@ -44,14 +46,14 @@ All paths are under `/api`.
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | GET | `/reservations/my` | patient | Own reservations. Query: `tab=all\|active\|completed\|cancelled`, `page`, `limit`. Returns `counts`, `reservations`, `pagination` |
-| GET | `/reservations/:id` | patient (own), owner (own pharmacy), admin | Details, `timeline` (`steps`, `terminal`), `history`, `canCancel`, `rejection`. Owners also get `patient`, `yourStock` and `nextStatus` |
-| PATCH | `/reservations/:id/cancel` | patient (own) | Body: optional `reason` (max 200). Only while Pending or Confirmed |
+| GET | `/reservations/:id` | patient (own), owner (own pharmacy), admin | Details, `timeline` (`steps`, `terminal`), `history`, `canCancel`, `cancelBlockedReason`, `payment`, `rejection`. Owners also get `patient`, `yourStock` and `nextStatus` |
+| PATCH | `/reservations/:id/cancel` | patient (own) | Body: optional `reason` (max 200). Only while Pending or Confirmed, and only if nothing is paid online |
 | GET | `/owner/reservations` | owner | Inbox. Query: `status` (any status; default: all active), `page`, `limit`. Returns `counts` (`pending`, `confirmed`, `readyForPickup`, `collectedToday`) |
 | PATCH | `/owner/reservations/:id/status` | owner | Body: `status` (`Confirmed`, `ReadyForPickup` or `Collected`, which must be the next step), optional `note`. Collected also returns `consumedBatches` and `remainingStock` |
 | PATCH | `/owner/reservations/:id/reject` | owner | Body: `reason` (from the list above), optional `message`. Only while Pending or Confirmed |
 | POST | `/admin/reservations/expire-overdue` | admin | Runs the expiry job now. Returns `expiredCount` and `codes` |
 
-Errors: 400 for validation errors (unknown status, missing or unknown rejection reason); 401 without a token; 403 for the wrong role or someone else's reservation; 404 for an unknown reservation, or one at another pharmacy (owner routes); 409 for an invalid transition, cancelling or rejecting in the wrong status, insufficient stock to confirm, or a reservation whose deadline has passed.
+Errors: 400 for validation errors (unknown status, missing or unknown rejection reason); 401 without a token; 403 for the wrong role or someone else's reservation; 404 for an unknown reservation, or one at another pharmacy (owner routes); 409 for an invalid transition, cancelling or rejecting in the wrong status, cancelling a paid reservation, insufficient stock to confirm, or a reservation whose deadline has passed.
 
 ## Pages
 
