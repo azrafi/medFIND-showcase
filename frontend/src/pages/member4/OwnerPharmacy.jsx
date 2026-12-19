@@ -1,9 +1,12 @@
 // Member 4 - Feature 1: Pharmacy registration, licence submission and verification status (owner side)
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { api } from '../../lib/api';
 import { useApi } from '../../lib/useApi';
 import { dateTime } from '../../lib/format';
 import { Badge, Button, Card, ErrorBox, Field, FileInput, Input, Loading, Notice, PageHeader, StatusBadge, cx } from '../../components/ui';
+
+// Member 3 (Map-Based Pharmacy Discovery): pin the location on a map
+const MapPicker = lazy(() => import('../../components/map/MapPicker'));
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const CHECKS = [
@@ -52,6 +55,10 @@ function RegisterForm({ onDone }) {
         <Field label="Address (house, road)" required><Input required value={f.addressLine} onChange={set('addressLine')} /></Field>
         <Field label="Area" required><Input required value={f.area} onChange={set('area')} placeholder="Mirpur 10" /></Field>
         <Field label="City" required><Input required value={f.city} onChange={set('city')} /></Field>
+        <div className="sm:col-span-2">
+          <p className="mb-1.5 text-sm font-semibold text-slate-700">Pharmacy location on the map <span className="text-red-600">*</span></p>
+          <Suspense fallback={<Loading />}><MapPicker value={{ lat: f.lat, lng: f.lng }} onChange={(p) => setF((x) => ({ ...x, lat: String(p.lat), lng: String(p.lng) }))} /></Suspense>
+        </div>
         <Field label="Latitude" required><Input type="number" step="any" required value={f.lat} onChange={set('lat')} placeholder="23.8069" /></Field>
         <Field label="Longitude" required><Input type="number" step="any" required value={f.lng} onChange={set('lng')} placeholder="90.3687" /></Field>
         <div className="sm:col-span-2"><Button type="button" variant="secondary" size="sm" onClick={locate}>📍 Use my current location</Button></div>
