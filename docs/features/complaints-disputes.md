@@ -8,7 +8,7 @@ Patients report problems with a pharmacy or with one of their reservations. The 
 
 - **File a complaint (patient):** the complaint is about either a **pharmacy** or one of the patient's own **reservations**. The patient picks an issue type (Medicine listed but unavailable, Overcharging, Rude behaviour, Reservation not honoured, Expired or damaged medicine, Other), writes a description (10-2000 characters) and can attach up to 3 photos as evidence (PNG/JPG, up to 5 MB each).
   - A reservation complaint is only allowed for the patient's own reservation, and only one complaint per reservation can be open (Open or Under Review) at a time.
-  - Complaints get readable codes from the shared counter (`C-201`, `C-202`, ...). The pharmacy owner gets an in-app notification.
+  - Complaints get readable codes from the shared counter (`C-201`, `C-202`, ...). The pharmacy owner gets an in-app notification and an email ([Email Notifications](email_notifications.md)).
   - The reservation timeline has a **Report a problem** button that opens the form with that reservation selected, and **My reservations** links to **My complaints**.
 - **My complaints (patient):** tabs All / Open / Under review / Closed with counts, the latest update for each complaint, and a detail page with the description, evidence, the pharmacy's response, the admin's resolution note and the full history.
 - **Respond (owner):** the owner sees only complaints about their own pharmacy, can filter by status, and can send a response (sending again replaces it) while the complaint is Open or Under Review. The patient is notified.
@@ -119,7 +119,7 @@ Everything in the seed is fake and for development only. This feature adds six c
 
 ## Known limitations
 
-- Notifications are in-app only; email is disabled in the showcase.
+- Emails are only written to the API console unless [Email Notifications](email_notifications.md) is set up.
 - Evidence images are stored on local disk unless Cloudinary is configured, so they are only visible on the machine that received the upload.
 - Patients cannot edit or withdraw a complaint after filing it, and there is no reply thread: the pharmacy has one response, which it can replace.
 - Suspension is a manual admin decision once the threshold is met; it is not applied automatically.

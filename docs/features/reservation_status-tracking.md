@@ -21,13 +21,15 @@ Module 2, Member 2 (Abdullah Al Zahur Rafi).
   - "My reservations" has tabs All, Active, Completed and Cancelled (Cancelled includes Rejected and Expired), with counts.
   - The reservation page shows the current status, a 4-step timeline with the time of each step, the full history, the rejection reason if there is one, and the pickup details.
   - The patient can **cancel** while the reservation is Pending or Confirmed. Once it is Ready for pickup, cancelling returns 409.
+  - A reservation with a successful online payment cannot be cancelled (409). The page shows a message to contact the pharmacy for a refund instead of the Cancel button. Cancelling an unpaid reservation also closes its open payment page, see [Online Payment](online_payment.md).
+  - The reservation page shows the payment status, and a Pay button where paying is allowed. The owner's page shows the status only.
 - **Stock:**
   - Confirmed and Ready-for-pickup reservations only **hold** stock, which lowers the reservable quantity shown to other patients.
   - **Collected** reduces the stock. In one MongoDB transaction the status becomes Collected, `collectedAt` is set, and the quantity is taken from the inventory batches that expire first (`inventory.service.consumeFEFO`). The catalog `stockQuantity` is recalculated from the batches.
   - The owner sees the batches used and the remaining stock.
   - Rejected, Cancelled and Expired reservations release their hold automatically. Batches are not touched.
 - **Reviews:** a Collected reservation becomes reviewable by the patient through Pharmacy Reviews (`reviewed` is set there).
-- **Notifications:** every status change creates an in-app notification. The patient is notified of Confirmed, Ready, Collected, Rejected and Expired. The owner is notified of a cancellation.
+- **Notifications:** every status change creates an in-app notification. The patient is notified of Confirmed, Ready, Collected, Rejected and Expired. The owner is notified of a cancellation. Confirmed, Ready, Rejected and Expired are also emailed ([Email Notifications](email_notifications.md)).
 
 ### Expiry
 
@@ -44,14 +46,14 @@ All paths are under `/api`.
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | GET | `/reservations/my` | patient | Own reservations. Query: `tab=all\|active\|completed\|cancelled`, `page`, `limit`. Returns `counts`, `reservations`, `pagination` |
-| GET | `/reservations/:id` | patient (own), owner (own pharmacy), admin | Details, `timeline` (`steps`, `terminal`), `history`, `canCancel`, `rejection`. Owners also get `patient`, `yourStock` and `nextStatus` |
-| PATCH | `/reservations/:id/cancel` | patient (own) | Body: optional `reason` (max 200). Only while Pending or Confirmed |
+| GET | `/reservations/:id` | patient (own), owner (own pharmacy), admin | Details, `timeline` (`steps`, `terminal`), `history`, `canCancel`, `cancelBlockedReason`, `payment`, `rejection`. Owners also get `patient`, `yourStock` and `nextStatus` |
+| PATCH | `/reservations/:id/cancel` | patient (own) | Body: optional `reason` (max 200). Only while Pending or Confirmed, and only if nothing is paid online |
 | GET | `/owner/reservations` | owner | Inbox. Query: `status` (any status; default: all active), `page`, `limit`. Returns `counts` (`pending`, `confirmed`, `readyForPickup`, `collectedToday`) |
 | PATCH | `/owner/reservations/:id/status` | owner | Body: `status` (`Confirmed`, `ReadyForPickup` or `Collected`, which must be the next step), optional `note`. Collected also returns `consumedBatches` and `remainingStock` |
 | PATCH | `/owner/reservations/:id/reject` | owner | Body: `reason` (from the list above), optional `message`. Only while Pending or Confirmed |
 | POST | `/admin/reservations/expire-overdue` | admin | Runs the expiry job now. Returns `expiredCount` and `codes` |
 
-Errors: 400 for validation errors (unknown status, missing or unknown rejection reason); 401 without a token; 403 for the wrong role or someone else's reservation; 404 for an unknown reservation, or one at another pharmacy (owner routes); 409 for an invalid transition, cancelling or rejecting in the wrong status, insufficient stock to confirm, or a reservation whose deadline has passed.
+Errors: 400 for validation errors (unknown status, missing or unknown rejection reason); 401 without a token; 403 for the wrong role or someone else's reservation; 404 for an unknown reservation, or one at another pharmacy (owner routes); 409 for an invalid transition, cancelling or rejecting in the wrong status, cancelling a paid reservation, insufficient stock to confirm, or a reservation whose deadline has passed.
 
 ## Pages
 
@@ -117,7 +119,7 @@ Demo accounts (fake, password `DemoPass-123`): `patient@example.test`, `owner@ex
 
 In the app:
 
-1. Log in as `patient@example.test` and open **My reservations**. The tabs show R-1001 to R-1003 and R-1006 to R-1008 (see Demo data). Open `R-1007` to see the rejection reason, and `R-1006` to see that it cannot be cancelled.
+1. Log in as `patient@example.test` and open **My reservations**. The tabs show R-1001 to R-1003 and R-1006 to R-1012 (see Demo data). Open `R-1007` to see the rejection reason, and `R-1006` to see that it cannot be cancelled.
 2. Reserve Moxacil 500 (or cancel `R-1001` and reserve Napa again). The "Request sent" page loads with the new code.
 3. Log in as `owner@example.test` and open **Reservations**. Open `R-1002` (Fexo 120 x 5, Confirmed), then click **Mark ready for pickup** and **Mark as collected**. The page shows the batches used, and Fexo 120 stock drops from 15 to 10 in the catalog.
 4. Reject a Pending request. The reason is required.
@@ -157,4 +159,6 @@ Everything in the seed is fake and for development only. Reservations at Demo Ph
 | `R-1007` | demo patient | Seclo 20 x 2 | Rejected | Reason: Out of stock, with a message |
 | `R-1008` | demo patient | Fexo 120 x 3 | Cancelled | Cancelled by the patient; holds nothing |
 
-Codes come from the shared reservation counter, so new requests continue at `R-1009`. Because `R-1001`, `R-1002` and `R-1006` are active, the demo patient cannot reserve Napa, Fexo 120 or Fenadin 120 again until they are finished.
+`R-1009` to `R-1012` are more finished reservations, described in [Reservation History & Reorder](reservation_history-reorder.md).
+
+Codes come from the shared reservation counter, so new requests continue at `R-1013`. Because `R-1001`, `R-1002` and `R-1006` are active, the demo patient cannot reserve Napa, Fexo 120 or Fenadin 120 again until they are finished.

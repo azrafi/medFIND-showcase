@@ -6,7 +6,7 @@
  *
  * Run it only against a LOCAL TEST database (e.g. mongodb://127.0.0.1:27017/medfind_showcase), never the team's database.
  * WARNING: this deletes all documents in the users, pharmacies, mastermedicines, catalogitems,
- * counters, notifications, pricehistories, inventorybatches, reservations, searchlogs, reviews, areas, complaints, featuredpharmacies and favourites collections of the database
+ * counters, notifications, pricehistories, inventorybatches, reservations, searchlogs, reviews, areas, complaints, alerts, medicineinfos, emailtokens, featuredpharmacies and favourites collections of the database
  * in MONGODB_URI.
  *
  * Feature branches extend this file with their own sections (e.g. reservations).
@@ -19,6 +19,8 @@ const { Types } = require('mongoose');
 const { localParts, addDays } = require('../src/utils/helpers');
 const { recalculateRating } = require('../src/services/verification.service');
 const { recalculateStock } = require('../src/services/inventory.service');
+const { scanAlerts } = require('../src/services/alert.service');
+const ai = require('../src/services/ai.service');
 
 /** Deterministic ObjectIds so links and Postman requests keep working after every re-seed. */
 const oid = (key) => new Types.ObjectId(crypto.createHash('md5').update(`medfind:${key}`).digest('hex').slice(0, 24));
@@ -360,6 +362,56 @@ async function main() {
     await nearbyPharmacy('d', 'Nearby Demo Pharmacy D', 'Dhanmondi', 23.7465, 90.375, 44, '09:00', '22:00', [['Napa', 1.15, 150, 30, 12]]),
   ];
 
+  // ---------- Member 2: reservation history & reorder (fake) ----------
+  // More finished reservations for the history filters, each showing a different reorder case.
+  // Codes come from the reservation Counter. Finished reservations hold no stock.
+  async function finishedReservation(at, brand, qty, status, dayOffset, finalSteps, { unitPrice, ...extra } = {}) {
+    const seqNo = await M.Counter.next('reservation', 1000);
+    const m = med(brand);
+    const catalogItem = await M.CatalogItem.findById(oid(`item:${at.pharmacy.name}:${brand}`));
+    const price = unitPrice ?? catalogItem.price;
+    const pickupAt = localAt(dayOffset, '18:00');
+    const hours = (h) => new Date(pickupAt.getTime() + h * 3600 * 1000);
+    return M.Reservation.create({
+      code: `R-${seqNo}`, patient: patient._id, pharmacy: at.pharmacy._id, catalogItem: catalogItem._id, medicine: m._id,
+      medicineSnapshot: { brandName: m.brandName, genericName: m.genericName, strength: m.strength, dosageForm: m.dosageForm, manufacturer: m.manufacturer, requiresPrescription: m.requiresPrescription },
+      pharmacySnapshot: { name: at.pharmacy.name, area: at.pharmacy.address.area },
+      quantity: qty, unitPrice: price, totalPrice: Number((price * qty).toFixed(2)),
+      pickupAt, pickupDeadline: new Date(pickupAt.getTime() + env.reservation.graceMinutes * 60000),
+      status, createdAt: hours(-26),
+      statusHistory: [{ status: 'Pending', by: patient._id, at: hours(-26), note: 'Request sent' }, ...finalSteps(hours, at.owner)],
+      ...(status === 'Collected' ? { collectedAt: pickupAt } : {}),
+      ...extra,
+    });
+  }
+  const collectedSteps = (hours, by) => [
+    { status: 'Confirmed', by: by._id, at: hours(-25), note: 'Availability confirmed' },
+    { status: 'ReadyForPickup', by: by._id, at: hours(-2), note: 'Ready for pickup' },
+    { status: 'Collected', by: by._id, at: hours(0), note: 'Collected by patient' },
+  ];
+  const demoPharmacy = { pharmacy, owner };
+  const rxMessage = 'This is a prescription-only medicine. Please attach a prescription. (demo)';
+  const rHistory = [
+    // the price went from 0.90 to 1.00 since then (price history below)
+    await finishedReservation(nearbyDemo[1], 'Napa', 20, 'Collected', -10, collectedSteps, { unitPrice: 0.9 }),
+    // 20 were collected then, only 12 are in stock now
+    await finishedReservation(nearbyDemo[0], 'Fexo 120', 20, 'Collected', -13, collectedSteps),
+    // same price, enough stock: a plain reorder
+    await finishedReservation(demoPharmacy, 'Alatrol', 10, 'Expired', -15, (hours) => [
+      { status: 'Expired', at: hours(env.reservation.graceMinutes / 60), note: 'Pickup deadline passed' },
+    ]),
+    // prescription-only: a reorder needs a new prescription image
+    await finishedReservation(demoPharmacy, 'Moxacil 500', 10, 'Rejected', -17, (hours, by) => [
+      { status: 'Rejected', by: by._id, at: hours(-24), note: `Prescription required: ${rxMessage}` },
+    ], { rejection: { reason: 'Prescription required', message: rxMessage } }),
+  ];
+  const napaAtB = oid(`item:${nearbyDemo[1].pharmacy.name}:Napa`);
+  await M.PriceHistory.updateOne({ catalogItem: napaAtB, source: 'catalog-add' }, { newPrice: 0.9 });
+  await M.PriceHistory.create({
+    catalogItem: napaAtB, pharmacy: nearbyDemo[1].pharmacy._id, oldPrice: 0.9, newPrice: 1,
+    changedBy: nearbyDemo[1].owner._id, source: 'catalog-edit', changedAt: hoursAgo(20),
+  });
+
   // ---------- Member 4: Complaints & Disputes (fake) ----------
   // Codes (C-201, C-202, ...) come from the complaint Counter. Only RESOLVED complaints from the last 30 days count
   // towards suspension (3 needed): Nearby Demo Pharmacy B has 2 plus one Open complaint, so resolving that one live
@@ -456,6 +508,41 @@ async function main() {
     { user: patient._id, kind: 'medicine', medicine: med('Fexo 120')._id },
   ]);
 
+  // ---------- Member 4: Low-Stock & Expiry Alerts (fake) ----------
+  // Alerts come from the real scan over Member 1's demo stock: low-stock items (Fexo 120, Ace, Seclo 20, ...),
+  // batches expiring within 30 days (Ace Syrup, Sergel 20, Azithrocin 500) and expired batches (NP-2301, SC-2201, LS-2210).
+  const alertScan = await scanAlerts();
+  // one alert the owner already dealt with, so the Resolved tab has an example
+  await M.Alert.updateOne(
+    { type: 'Expired', 'details.batchNumber': 'NP-2301' },
+    { $set: { resolved: true, resolvedAt: hoursAgo(3), resolvedBy: 'owner', resolutionNote: 'Expired strips removed from the shelf and returned to the supplier. (demo)' } }
+  );
+
+  // ---------- Member 4: AI Medicine Information (fake, demo generator, no API key needed) ----------
+  async function aiInfo(brand, status, { editUses, note } = {}) {
+    const m = med(brand);
+    // always the offline demo text, so seeding never calls Gemini (even when GEMINI_API_KEY is set)
+    const content = ai.cleanContent(ai.demoSummary(m));
+    const aiModel = 'demo-template';
+    if (editUses) content.uses = editUses;
+    const flags = ai.safetyCheck(content);
+    const history = [{ action: 'generated', by: admin._id, at: days(-3), note: 'demo generator' }];
+    if (status !== 'Pending') history.push({ action: status.toLowerCase(), by: admin._id, at: days(-2), note });
+    return M.MedicineInfo.create({
+      medicine: m._id, content, status, source: 'demo', aiModel, flags, generatedBy: admin._id, generatedAt: days(-3),
+      ...(status !== 'Pending' ? { reviewedBy: admin._id, reviewedAt: days(-2), reviewNote: note } : {}),
+      history,
+    });
+  }
+  const infos = [
+    await aiInfo('Napa', 'Published'),
+    await aiInfo('Fexo 120', 'Published'),
+    await aiInfo('Seclo 20', 'Pending'),
+    // contains a dose instruction on purpose: the safety check flags it and Publish is blocked until it is edited
+    await aiInfo('Moxacil 500', 'Pending', { editUses: ['Bacterial infections such as chest, ear and throat infections', 'Take 1 capsule three times a day for 7 days'] }),
+    await aiInfo('Alatrol', 'Rejected', { note: 'Side effects list is too short. Regenerate. (demo)' }),
+  ];
+
   console.log('Seed complete.');
   console.log('\nDemo accounts (FAKE, development only), password:', DEMO_PASSWORD);
   console.log(`  patient: ${patient.email}`);
@@ -470,7 +557,7 @@ async function main() {
   console.log('\nMedicines:');
   for (const m of meds) console.log(`  ${m._id}  ${m.brandName} ${m.strength}${m.requiresPrescription ? '  (prescription required)' : ''}`);
   console.log('\nReservations:');
-  for (const r of [rPending, rConfirmed, rReviewable, rReviewerOne, rReviewerTwo, rReady, rRejected, rCancelled]) console.log(`  ${r.code}  ${r.medicineSnapshot.brandName} x ${r.quantity}  ${r.status}`);
+  for (const r of [rPending, rConfirmed, rReviewable, rReviewerOne, rReviewerTwo, rReady, rRejected, rCancelled, ...rHistory]) console.log(`  ${r.code}  ${r.medicineSnapshot.brandName} x ${r.quantity}  ${r.status}`);
   console.log('\nComplaints:');
   for (const c of [cOpen, cReview, cDismissed, cResolvedB1, cResolvedB2, cOpenB]) console.log(`  ${c.code}  ${c.issueType}  ${c.status}  (${c.pharmacy.equals(pharmacyB._id) ? pharmacyB.name : pharmacy.name})`);
   console.log(`  ${pharmacyB.name} (owner ${ownerB.email}): 2 of 3 valid complaints needed for suspension; resolve ${cOpenB.code} to reach 3`);
@@ -478,6 +565,10 @@ async function main() {
   console.log(`  ${pharmacy.name}: featured until ${featuredDemo.endsAt.toISOString().slice(0, 10)}`);
   console.log(`  ${pharmacyA.name}: rating ${ratingA.ratingAverage} from ${ratingA.ratingCount} reviews, can be featured from the admin screen`);
   console.log(`  ${patient.email} has 2 favourite pharmacies and 2 favourite medicines`);
+
+  console.log(`\nStock alerts: ${alertScan.created} raised by the scan (NP-2301 marked resolved by the owner)`);
+  console.log('AI medicine summaries:');
+  for (const i of infos) console.log(`  ${meds.find((m) => m._id.equals(i.medicine)).brandName}  ${i.status}${i.flags.length ? `  (${i.flags.length} safety flag${i.flags.length === 1 ? "" : "s"})` : ''}`);
 }
 
 main()

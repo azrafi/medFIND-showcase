@@ -31,9 +31,15 @@ module.exports = {
     apiKey: process.env.CLOUDINARY_API_KEY || '',
     apiSecret: process.env.CLOUDINARY_API_SECRET || '',
   },
-  sendgrid: {
-    apiKey: process.env.SENDGRID_API_KEY || '',
-    from: process.env.EMAIL_FROM || 'no-reply@medfind.example',
+  // Member 2 - Email Notifications: real sending needs mode "emailjs" and all four EmailJS values, otherwise emails are logged
+  email: {
+    mode: process.env.EMAIL_MODE || 'log',
+    serviceId: process.env.EMAILJS_SERVICE_ID || '',
+    templateId: process.env.EMAILJS_TEMPLATE_ID || '',
+    publicKey: process.env.EMAILJS_PUBLIC_KEY || '',
+    privateKey: process.env.EMAILJS_PRIVATE_KEY || '',
+    stockAlerts: process.env.EMAIL_STOCK_ALERTS === 'true',
+    appBaseUrl: (process.env.APP_BASE_URL || 'http://localhost:5173').replace(/\/+$/, ''),
   },
   timezoneOffset: process.env.TIMEZONE_OFFSET || '+06:00',
   reservation: {
@@ -45,5 +51,20 @@ module.exports = {
     minValidComplaints: int('SUSPENSION_MIN_VALID_COMPLAINTS', 3),
     windowDays: int('SUSPENSION_WINDOW_DAYS', 30),
   },
+  // Member 4 - Low-Stock & Expiry Alerts: a batch is "near expiry" within this many days
+  alerts: {
+    nearExpiryDays: int('ALERT_NEAR_EXPIRY_DAYS', 30),
+  },
+  // Member 4 - AI Medicine Information: empty key = demo generator (no network call)
+  ai: {
+    geminiApiKey: process.env.GEMINI_API_KEY || '',
+    geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
+    timeoutMs: int('AI_TIMEOUT_MS', 20000),
+  },
+  // Member 1 - Online Payment (Stripe test mode)
+  stripeSecretKey: process.env.STRIPE_SECRET_KEY || '',
+  // where the gateway sends the browser back to (backend) and where we then send it (frontend)
+  backendUrl: process.env.BACKEND_URL || `http://localhost:${int('PORT_ALL', 5000)}`,
+  frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
   cronEnabled: process.env.CRON_ENABLED !== 'false',
 };

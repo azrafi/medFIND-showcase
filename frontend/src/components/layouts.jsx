@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { homeFor, useAuth } from '../context/AuthContext';
 import { Avatar, Loading, cx } from './ui';
+import VerifyEmailNotice from '../pages/member2/VerifyEmailNotice';
 
 const ROLE_LABEL = { patient: 'Patient', owner: 'Pharmacy owner', admin: 'Administrator' };
 
@@ -20,7 +21,7 @@ function UserMenu() {
   const navigate = useNavigate();
   if (!user) return null;
   const links = user.role === 'patient'
-    ? [['My reservations', '/reservations'], ['My complaints', '/complaints']]
+    ? [['My reservations', '/reservations'], ['My payments', '/payments'], ['My complaints', '/complaints']]
     : [['Dashboard', homeFor(user.role)]];
   return (
     <div className="relative">
@@ -86,6 +87,7 @@ export function PublicLayout() {
         {menu && <nav className="flex flex-col gap-1 border-t border-slate-100 px-4 py-3 md:hidden">{PUBLIC_NAV.map(navItem)}</nav>}
       </header>
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+        <VerifyEmailNotice />
         <Outlet />
       </main>
     </div>
@@ -99,12 +101,14 @@ const PANEL_NAV = {
     { label: 'Medicine Catalog', to: '/owner/catalog' },
     { label: 'Stock & Expiry', to: '/owner/stock' },
     { label: 'Reservations', to: '/owner/reservations' },
+    { label: 'Payments', to: '/owner/payments' },
     { label: 'Complaints', to: '/owner/complaints' },
-    { label: 'Alerts', disabled: true },
+    { label: 'Alerts', to: '/owner/alerts' },
   ],
   admin: [
     { label: 'Pharmacy Verification', to: '/admin/pharmacies' },
     { label: 'Complaints', to: '/admin/complaints' },
+    { label: 'AI Medicine Info', to: '/admin/medicine-info' },
     { label: 'Featured Pharmacies', to: '/admin/featured' },
     { label: 'Master Medicines', disabled: true },
   ],
@@ -134,6 +138,7 @@ export function PanelLayout({ role }) {
           {nav.map((n) => item(n))}
         </aside>
         <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-8">
+          <VerifyEmailNotice />
           <Outlet />
         </main>
       </div>

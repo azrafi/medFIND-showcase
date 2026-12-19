@@ -6,6 +6,7 @@ const { localDateTime, isOpenAt, addDays, medicineName } = require('../utils/hel
 const inventory = require('./inventory.service');
 const storage = require('./storage.service');
 const { notify } = require('./notification.service');
+const templates = require('./emailTemplates');
 
 const DISCLAIMER = 'Used for general medicine information only. Ask your pharmacist or doctor for medical advice.';
 
@@ -169,7 +170,7 @@ async function createReservation(patient, { medicineId, pharmacyId, quantity, pi
     title: `New reservation ${reservation.code}`,
     message: `${patient.name} requested ${medicineName(medicine)} x ${quantity} for pickup at ${pickupAt.toISOString()}.`,
     data: { reservationId: reservation._id },
-  });
+  }, { email: (owner) => templates.newReservation(owner, reservation, patient.name) });
 
   return {
     reservation: {
