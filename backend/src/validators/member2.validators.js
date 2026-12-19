@@ -1,5 +1,6 @@
-/** Member 2: Medicine Details & Reservation Request + Reservation Status Tracking */
+/** Member 2: Medicine Details & Reservation Request + Reservation Status Tracking + Reservation History & Reorder + Email Notifications */
 const { z, objectId, pagination, boolFlag } = require('./common');
+const { register } = require('./auth.validators');
 const { REJECTION_REASONS } = require('../models/Reservation');
 
 // ----- Feature 1 -----
@@ -35,4 +36,26 @@ const reject = z.object({
   message: z.string().trim().max(500).optional(),
 });
 
-module.exports = { detailsQuery, availabilityQuery, createReservation, myReservationsQuery, cancel, inboxQuery, advanceStatus, reject, objectId };
+// ----- Feature 3 -----
+const historyDate = (label) => z.iso.date({ error: `${label} must be a valid date (YYYY-MM-DD)` }).optional();
+const historyQuery = z.object({
+  status: z.enum(['Collected', 'Rejected', 'Cancelled', 'Expired'], { error: 'status must be one of Collected, Rejected, Cancelled, Expired' }).optional(),
+  from: historyDate('from'),
+  to: historyDate('to'),
+  ...pagination,
+}).refine((q) => !q.from || !q.to || q.from <= q.to, { path: ['from'], message: 'from must not be after to' });
+// medicine and pharmacy come from the old reservation; expectedUnitPrice is the price the patient was shown
+const reorder = createReservation.omit({ medicineId: true, pharmacyId: true }).extend({
+  expectedUnitPrice: z.coerce.number({ error: 'expectedUnitPrice must be a number' }).min(0),
+});
+
+// ----- Feature 4 -----
+const token = z.string({ error: 'token is required' }).regex(/^[a-f0-9]{64}$/, 'This link is not complete. Please open it from the email again.');
+const verifyEmail = z.object({ token });
+const forgotPassword = register.pick({ email: true });
+const resetPassword = register.pick({ password: true }).extend({ token }); // same password rules as registering
+
+module.exports = {
+  detailsQuery, availabilityQuery, createReservation, myReservationsQuery, cancel, inboxQuery, advanceStatus, reject,
+  historyQuery, reorder, verifyEmail, forgotPassword, resetPassword, objectId,
+};

@@ -5,11 +5,18 @@ const { pageMeta, startOfLocalDay, medicineName } = require('../utils/helpers');
 const { withTransaction } = require('./transaction');
 const inventory = require('./inventory.service');
 const { notify } = require('./notification.service');
+const { closeOpenPayments, paymentInfo } = require('./payment.service');
+const templates = require('./emailTemplates');
 
 const { STATUS_LABELS, ACTIVE_STATUSES } = Reservation;
 const FLOW = ['Pending', 'Confirmed', 'ReadyForPickup', 'Collected'];
 const OWNER_TRANSITIONS = { Pending: 'Confirmed', Confirmed: 'ReadyForPickup', ReadyForPickup: 'Collected' };
 const CANCELLABLE = ['Pending', 'Confirmed']; // "You can cancel until the reservation is Ready for pickup"
+const NOT_PAID = { $not: { $gt: 0 } }; // also matches reservations made before online payment existed
+const PAID_MESSAGE = 'This reservation has an online payment, so it cannot be cancelled here. Please contact the pharmacy for a refund.';
+
+/** Email to the patient about the new status (nothing is emailed for Collected). */
+const statusEmail = (r) => ({ email: (patient) => templates.reservationStatus(patient, r) });
 
 const PATIENT_TABS = {
   all: {},
@@ -75,7 +82,7 @@ async function myReservations(patient, { tab = 'all', page, limit, skip }) {
 }
 
 async function getReservation(user, id) {
-  const { r, isOwner } = await loadForUser(user, id);
+  const { r, isPatient, isOwner } = await loadForUser(user, id);
   const data = {
     ...summary(r),
     medicineDetails: r.medicineSnapshot,
@@ -87,7 +94,9 @@ async function getReservation(user, id) {
     rejection: r.status === 'Rejected' ? r.rejection : undefined,
     timeline: buildTimeline(r),
     history: r.statusHistory.map((h) => ({ status: h.status, label: STATUS_LABELS[h.status], at: h.at, note: h.note })),
-    canCancel: CANCELLABLE.includes(r.status),
+    canCancel: CANCELLABLE.includes(r.status) && !r.amountPaid,
+    cancelBlockedReason: CANCELLABLE.includes(r.status) && r.amountPaid > 0 ? PAID_MESSAGE : null,
+    payment: { ...paymentInfo(r), canPay: isPatient && paymentInfo(r).canPay }, // only the patient pays
     pharmacyDetails: { name: r.pharmacy.name, address: `${r.pharmacy.address.line}, ${r.pharmacy.address.area}`, phone: r.pharmacy.phone },
   };
   if (isOwner || user.role === 'admin') {
@@ -99,16 +108,26 @@ async function getReservation(user, id) {
   return data;
 }
 
+/** The patient can cancel only while nothing is paid online; a paid reservation is refunded by the pharmacy first. */
 async function cancelReservation(patient, id, reason) {
-  const r = await Reservation.findById(id);
+  let r = await Reservation.findById(id);
   if (!r) throw ApiError.notFound('Reservation not found');
   if (!r.patient.equals(patient._id)) throw ApiError.forbidden('This reservation does not belong to you');
   if (!CANCELLABLE.includes(r.status)) {
     throw ApiError.conflict(`Cannot cancel a reservation that is ${STATUS_LABELS[r.status]}. Cancellation is allowed only before Ready for pickup.`);
   }
-  r.status = 'Cancelled';
-  r.statusHistory.push({ status: 'Cancelled', by: patient._id, note: reason || 'Cancelled by patient' });
-  await r.save();
+  // if Stripe cannot be reached the cancel still goes ahead: a payment made later is refunded automatically
+  await closeOpenPayments(patient, r._id).catch((err) => console.error('[reservation] could not close the open payment:', err.message));
+  // checked and changed in one step, so a payment recorded at the same moment cannot end up on a cancelled reservation
+  r = await Reservation.findOneAndUpdate(
+    { _id: r._id, status: { $in: CANCELLABLE }, amountPaid: NOT_PAID },
+    { $set: { status: 'Cancelled' }, $push: { statusHistory: { status: 'Cancelled', by: patient._id, note: reason || 'Cancelled by patient' } } },
+    { new: true }
+  );
+  if (!r) {
+    const now = await Reservation.findById(id);
+    throw ApiError.conflict(now.amountPaid > 0 ? PAID_MESSAGE : `Cannot cancel a reservation that is ${STATUS_LABELS[now.status]}. Cancellation is allowed only before Ready for pickup.`);
+  }
   const pharmacy = await Pharmacy.findById(r.pharmacy, 'owner');
   notify(pharmacy.owner, { type: 'reservation_status', title: `Reservation ${r.code} cancelled`, message: `${patient.name} cancelled reservation ${r.code}.`, data: { reservationId: r._id } });
   return summary(r);
@@ -138,11 +157,16 @@ async function loadOwnedReservation(pharmacy, id) {
   return r;
 }
 
-async function markExpired(r, session) {
+/** Returns false if the reservation was already closed, e.g. by the same job on another server: only one of them notifies. */
+async function markExpired(r) {
+  const { modifiedCount } = await Reservation.updateOne(
+    { _id: r._id, status: { $in: ACTIVE_STATUSES } },
+    { $set: { status: 'Expired' }, $push: { statusHistory: { status: 'Expired', note: 'Pickup deadline passed' } } }
+  );
+  if (!modifiedCount) return false;
   r.status = 'Expired';
-  r.statusHistory.push({ status: 'Expired', note: 'Pickup deadline passed' });
-  await r.save({ session });
-  notify(r.patient, { type: 'reservation_status', title: `Reservation ${r.code} expired`, message: `Reservation ${r.code} expired because it was not collected before the pickup deadline.`, data: { reservationId: r._id } });
+  notify(r.patient, { type: 'reservation_status', title: `Reservation ${r.code} expired`, message: `Reservation ${r.code} expired because it was not collected before the pickup deadline.`, data: { reservationId: r._id } }, statusEmail(r));
+  return true;
 }
 
 /** Owner moves a reservation one step forward: Pending -> Confirmed -> ReadyForPickup -> Collected. */
@@ -181,7 +205,7 @@ async function advanceStatus(owner, pharmacy, id, { status: requested, note }) {
     title: `Reservation ${r.code} is ${STATUS_LABELS[requested]}`,
     message: `Your reservation ${r.code} at ${r.pharmacySnapshot.name} is now ${STATUS_LABELS[requested]}.`,
     data: { reservationId: r._id },
-  });
+  }, statusEmail(r));
 
   const item = await CatalogItem.findById(r.catalogItem);
   return { ...summary(r), consumedBatches: requested === 'Collected' ? r.consumedBatches : undefined, remainingStock: item ? item.stockQuantity : undefined, nextStatus: OWNER_TRANSITIONS[r.status] || null };
@@ -205,15 +229,16 @@ async function rejectReservation(owner, pharmacy, id, { reason, message }) {
     title: `Reservation ${r.code} rejected`,
     message: `${r.pharmacySnapshot.name} rejected reservation ${r.code}. Reason: ${reason}.${message ? ` ${message}` : ''}`,
     data: { reservationId: r._id },
-  });
+  }, statusEmail(r));
   return { ...summary(r), rejection: r.rejection };
 }
 
 /** Scheduled job (node-cron) and admin trigger: expire active reservations whose pickup deadline has passed. */
 async function expireOverdueReservations() {
   const overdue = await Reservation.find({ status: { $in: ACTIVE_STATUSES }, pickupDeadline: { $lt: new Date() } });
-  for (const r of overdue) await markExpired(r);
-  return { expiredCount: overdue.length, codes: overdue.map((r) => r.code) };
+  const expired = [];
+  for (const r of overdue) if (await markExpired(r)) expired.push(r.code);
+  return { expiredCount: expired.length, codes: expired };
 }
 
 module.exports = {

@@ -5,7 +5,7 @@ import { homeFor, useAuth } from '../../context/AuthContext';
 import { Button, ErrorBox, Field, Input, cx } from '../../components/ui';
 import { Logo } from '../../components/layouts';
 
-function Shell({ title, subtitle, children }) {
+export function Shell({ title, subtitle, children }) {
   return (
     <div className="flex min-h-screen items-center justify-center px-4 py-10">
       <div className="w-full max-w-md">
@@ -62,6 +62,7 @@ export function Login() {
       <form onSubmit={submit} className="space-y-4">
         <Field label="Email"><Input type="email" required autoComplete="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
         <Field label="Password"><Input type="password" required autoComplete="current-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></Field>
+        <p className="text-right text-sm"><Link to="/forgot-password" className="font-semibold text-brand-700">Forgot password?</Link></p>
         <ErrorBox error={error} />
         <Button type="submit" className="w-full" loading={busy}>Log in</Button>
       </form>

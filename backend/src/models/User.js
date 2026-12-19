@@ -12,6 +12,8 @@ const userSchema = new mongoose.Schema(
     password: { type: String, required: true, minlength: 8, select: false },
     role: { type: String, enum: ROLES, default: 'patient', index: true },
     isActive: { type: Boolean, default: true },
+    // false = registered but not verified yet; not set on accounts created before email verification existed
+    emailVerified: { type: Boolean },
   },
   { timestamps: true }
 );

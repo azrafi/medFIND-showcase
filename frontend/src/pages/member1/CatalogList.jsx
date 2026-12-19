@@ -41,7 +41,7 @@ export default function CatalogList() {
       <PageHeader
         title="Medicine catalog"
         subtitle="Medicines your pharmacy sells. Customers see price, stock and last updated time."
-        actions={<LinkButton to="/owner/catalog/add">+ Add medicine</LinkButton>}
+        actions={<div className="flex gap-2"><LinkButton to="/owner/catalog/bulk" variant="secondary">Bulk update</LinkButton><LinkButton to="/owner/catalog/add">+ Add medicine</LinkButton></div>}
       />
       <div className="mb-5 flex flex-wrap items-center gap-4">
         <SearchInput className="w-full sm:w-96" placeholder="Search your catalog" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -78,6 +78,7 @@ export default function CatalogList() {
                 <td className="px-5 py-3.5">
                   <div className="flex gap-2">
                     <LinkButton to={`/owner/catalog/${it.id}/edit`} variant="secondary" size="sm">Edit</LinkButton>
+                    <LinkButton to={`/owner/catalog/${it.id}/price-history`} variant="ghost" size="sm">Price history</LinkButton>
                     <Button variant="danger" size="sm" onClick={() => { setRemoveError(null); setRemoving(it); }}>Remove</Button>
                   </div>
                 </td>

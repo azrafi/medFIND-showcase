@@ -7,7 +7,7 @@ Module 1, Member 2 (Abdullah Al Zahur Rafi).
 - **Medicine details:** a patient opens a medicine and sees every verified pharmacy that lists it, with each pharmacy's price, reported stock, stock status and the time of its latest update. The list can be sorted by price, rating, last update or stock, and filtered to in-stock pharmacies only.
 - **Reservation request:** a patient picks a pharmacy, chooses a quantity and a preferred pickup date and time, and sends a request.
   - Prescription-only medicines need a prescription image (PNG or JPG, max 5 MB).
-  - The request is stored with status **Pending**, and the pharmacy owner gets an in-app notification.
+  - The request is stored with status **Pending**, and the pharmacy owner gets an in-app notification and an email ([Email Notifications](email_notifications.md)).
 - **Rules enforced:**
   - Pickup must be at least 30 minutes ahead and within 7 days, while the pharmacy is open.
   - The quantity can't exceed the reservable stock (reported stock minus units held by Confirmed or Ready-for-pickup reservations).

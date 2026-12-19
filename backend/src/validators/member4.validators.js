@@ -84,7 +84,43 @@ const complaintStatus = z.object({
 const suspend = z.object({ reason: z.string().trim().min(5, 'reason must have at least 5 characters').max(500) });
 const reinstate = z.object({ note: z.string().trim().max(500).optional() });
 
+// ----- Feature 3: low-stock & expiry alerts -----
+const alertsQuery = z.object({
+  status: z.enum(['open', 'resolved', 'all']).default('open'),
+  type: z.enum(['LowStock', 'NearExpiry', 'Expired']).optional(),
+  ...pagination,
+});
+const resolveAlert = z.object({ note: z.string().trim().max(300).optional() });
+const stockLevelsQuery = z.object({ search: z.string().trim().max(100).optional() });
+const itemIdParam = z.object({ itemId: objectId('itemId') });
+const minStockLevel = z.object({
+  minStockLevel: z.coerce.number({ error: 'minStockLevel must be a number' }).int('minStockLevel must be a whole number').min(0, 'minStockLevel cannot be negative').max(100000),
+});
+
+// ----- Feature 4: AI medicine information -----
+const INFO_STATUSES = ['NotGenerated', 'Pending', 'Published', 'Rejected'];
+const medicineIdParam = z.object({ medicineId: objectId('medicineId') });
+const medicineInfoQuery = z.object({
+  status: z.enum(INFO_STATUSES).optional(),
+  search: z.string().trim().max(100).optional(),
+  ...pagination,
+});
+const infoText = (label, max) => z.string({ error: `${label} is required` }).trim().min(3, `${label} is too short`).max(max, `${label} must be at most ${max} characters`);
+const infoList = (label) => z.array(z.string().trim().min(2).max(200), { error: `${label} must be a list of short sentences` }).min(1, `${label} needs at least one item`).max(5, `${label} can have at most 5 items`);
+const editInfo = z.object({
+  composition: infoText('composition', 400),
+  uses: infoList('uses'),
+  sideEffects: infoList('sideEffects'),
+  storage: infoText('storage', 400),
+});
+const reviewInfo = z.object({
+  decision: z.enum(['Published', 'Rejected'], { error: 'decision must be Published or Rejected' }),
+  note: z.string().trim().max(500).optional(),
+});
+
 module.exports = {
   registerPharmacy, resubmitLicence, adminPharmacyQuery, decision, reviewsQuery, createReview,
   fileComplaint, myComplaintsQuery, statusQuery, respond, complaintStatus, suspend, reinstate,
+  alertsQuery, resolveAlert, stockLevelsQuery, itemIdParam, minStockLevel,
+  medicineIdParam, medicineInfoQuery, editInfo, reviewInfo,
 };
