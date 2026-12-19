@@ -101,7 +101,8 @@ Everything in the seed is fake and for development only. This feature adds to th
 ## Known limitations
 
 - "Details" opens `/pharmacies/:id` (Member 4's pharmacy profile) and "Reserve" opens `/medicines/:id/reserve/:pharmacyId` (Member 2's reservation form).
-- Only Demo Pharmacy has demo reviews, so the four nearby demo pharmacies have a rating of 0 and the rating sort puts Demo Pharmacy first.
+- Only Demo Pharmacy and Nearby Demo Pharmacy A have demo reviews, so the other nearby demo pharmacies have a rating of 0.
+- Since Module 3 (Featured Pharmacies & Favourites), pharmacies an admin features right now are listed first, before the chosen sort; see `featured_pharmacies-favourites.md`.
 - Distance is straight-line distance, not travel distance.
 - "Share my current location" needs the browser's location permission and works on `localhost` or HTTPS only; if it is denied, the page asks the visitor to select an area instead.
 - Results are filtered by "Open now" and sorted after the radius query, so all pharmacies in the radius are loaded before paging. This is fine for a city-sized data set.

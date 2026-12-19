@@ -19,6 +19,9 @@ module.exports = {
   SearchLog: require('./SearchLog'),
   // Member 3: Nearby Pharmacies & Sorting
   Area: require('./Area'),
+  // Member 3: Featured Pharmacies & Favourites
+  FeaturedPharmacy: require('./FeaturedPharmacy'),
+  Favourite: require('./Favourite'),
   // Member 4: Pharmacy Verification & Reviews
   Review: require('./Review'),
   // Member 4: Complaints & Disputes

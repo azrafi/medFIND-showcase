@@ -1,6 +1,6 @@
 /** Member 3 - Feature 2: Nearby Pharmacies & Sorting (MongoDB 2dsphere + $geoNear) */
 const mongoose = require('mongoose');
-const { Pharmacy, Area, MasterMedicine, CatalogItem } = require('../models');
+const { Pharmacy, Area, MasterMedicine, CatalogItem, FeaturedPharmacy } = require('../models');
 const ApiError = require('../utils/ApiError');
 const { isOpenAt, pageMeta, medicineName } = require('../utils/helpers');
 
@@ -128,7 +128,11 @@ async function nearbyPharmacies({ medicineId, lat, lng, areaId, radiusKm = 5, so
     rating: (a, b) => b.rating - a.rating || b.ratingCount - a.ratingCount,
     updated: (a, b) => (b.listing ? +new Date(b.listing.lastUpdatedAt) : 0) - (a.listing ? +new Date(a.listing.lastUpdatedAt) : 0),
   };
-  cards.sort(sorters[sort]);
+  // Module 3 (Featured Pharmacies): pharmacies an admin features right now are marked and shown first;
+  // the chosen sort still orders the featured ones among themselves and the rest below them.
+  const featuredIds = new Set((await FeaturedPharmacy.distinct('pharmacy', FeaturedPharmacy.activeFilter())).map(String));
+  for (const c of cards) c.featured = featuredIds.has(String(c.id));
+  cards.sort((a, b) => Number(b.featured) - Number(a.featured) || sorters[sort](a, b));
 
   const total = cards.length;
   const medicineLabel = medicine ? `${medicineName(medicine)}` : null;

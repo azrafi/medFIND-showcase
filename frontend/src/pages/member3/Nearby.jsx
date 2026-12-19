@@ -5,7 +5,9 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { useApi } from '../../lib/useApi';
 import { taka, timeAgo } from '../../lib/format';
+import { useFavourites } from '../../lib/useFavourites';
 import MedicineSearchBox from '../../components/MedicineSearchBox';
+import FavouriteButton from '../../components/FavouriteButton';
 import { Badge, Button, Chips, EmptyState, ErrorBox, Field, LinkButton, Loading, Modal, Select, Stars, StatusBadge, Toggle, VerifiedBadge, cx } from '../../components/ui';
 
 // Leaflet is only downloaded when the map view is opened
@@ -123,6 +125,7 @@ export default function Nearby() {
   const ready = Boolean(loc.areaId || (loc.lat && loc.lng));
   const query = ready ? { medicineId, sort, openNow: openNow ? 'true' : undefined, radiusKm: loc.radiusKm, ...(loc.areaId ? { areaId: loc.areaId } : { lat: loc.lat, lng: loc.lng }), limit: 20 } : null;
   const { data, error, loading, reload } = useApi(ready ? '/nearby/pharmacies' : null, query);
+  const fav = useFavourites(); // Module 3: save pharmacies to favourites
 
   return (
     <>
@@ -191,6 +194,7 @@ export default function Nearby() {
       ) : (
         <>
           <p className="mb-3 font-semibold">{data.summary}</p>
+          {fav.error && <p className="mb-3 text-sm text-red-600">{fav.error}</p>}
           {view === 'map' ? (
             <>
               <Suspense fallback={<Loading />}>
@@ -204,10 +208,11 @@ export default function Nearby() {
           <>
           <div className={cx('space-y-3', loading && 'opacity-60')}>
             {data.pharmacies.map((p) => (
-              <div key={p.id} className="grid items-center gap-4 rounded-xl border border-slate-200 bg-white p-5 md:grid-cols-[1.6fr_0.6fr_1fr_1fr_auto]">
+              <div key={p.id} className={cx('grid items-center gap-4 rounded-xl border bg-white p-5 md:grid-cols-[1.6fr_0.6fr_1fr_1fr_auto]', p.featured ? 'border-2 border-amber-300' : 'border-slate-200')}>
                 <div>
                   <Link to={`/pharmacies/${p.id}`} className="text-lg font-bold hover:text-brand-700">{p.name}, {p.area}</Link>
                   <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">
+                    {p.featured && <Badge tone="amber">★ Featured</Badge>}
                     {p.verified && <VerifiedBadge />}
                     <Badge tone={p.openNow ? 'green' : 'gray'}>{p.openNow ? 'Open now' : 'Closed'}</Badge>
                     <Stars value={p.rating} size="text-sm" />
@@ -221,7 +226,8 @@ export default function Nearby() {
                     <p className="text-sm text-slate-500">Updated {timeAgo(p.listing.lastUpdatedAt)}</p>
                   </>
                 ) : <p className="text-sm text-slate-500 md:col-span-2">{p.openingHours}</p>}
-                <div className="flex gap-2">
+                <div className="flex items-center gap-2">
+                  {fav.show && <FavouriteButton active={fav.has('pharmacy', p.id)} onClick={() => fav.toggle('pharmacy', p.id)} label={`favourites: ${p.name}`} />}
                   <LinkButton to={`/pharmacies/${p.id}`} variant="secondary" size="sm">Details</LinkButton>
                   {p.listing && medicineId && <LinkButton to={`/medicines/${medicineId}/reserve/${p.id}`} size="sm">Reserve</LinkButton>}
                 </div>

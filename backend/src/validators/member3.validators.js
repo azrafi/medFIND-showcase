@@ -47,4 +47,20 @@ const nearbyQuery = z
 
 const pharmacySummaryQuery = z.object({ lat: lat.optional(), lng: lng.optional(), medicineId: objectId('medicineId').optional() });
 
-module.exports = { suggestionsQuery, searchQuery, filtersQuery, popularQuery, areasQuery, resolveQuery, nearbyQuery, pharmacySummaryQuery };
+// ----- Module 3, Feature 1: Featured Pharmacies & Favourites -----
+const featuredQuery = z.object({ limit: z.coerce.number().int().min(1).max(20).default(6) });
+const adminFeaturedQuery = z.object({ status: z.enum(['Active', 'Scheduled', 'Past', 'All']).default('Active'), ...pagination });
+const featurePharmacy = z.object({
+  pharmacyId: objectId('pharmacyId'),
+  days: z.coerce.number().int().min(1, 'days must be at least 1').max(90, 'days can be at most 90').default(7),
+  startsAt: z.coerce.date({ error: 'startsAt must be a valid date' }).optional(),
+  note: z.string().trim().max(200).optional(),
+});
+const favouriteKind = z.enum(['pharmacy', 'medicine'], { error: 'kind must be pharmacy or medicine' });
+const addFavourite = z.object({ kind: favouriteKind, id: objectId('id') });
+const favouriteParams = z.object({ kind: favouriteKind, id: objectId('id') });
+
+module.exports = {
+  suggestionsQuery, searchQuery, filtersQuery, popularQuery, areasQuery, resolveQuery, nearbyQuery, pharmacySummaryQuery,
+  featuredQuery, adminFeaturedQuery, featurePharmacy, addFavourite, favouriteParams,
+};

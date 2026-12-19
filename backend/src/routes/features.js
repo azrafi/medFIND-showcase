@@ -13,6 +13,7 @@ const FEATURES = {
   emailNotifications: { member: 2, title: 'Email Notifications', router: () => require('./emailNotifications.routes') },
   search: { member: 3, title: 'Medicine Search & Filter', router: () => require('./search.routes') },
   nearby: { member: 3, title: 'Nearby Pharmacies & Sorting', router: () => require('./nearby.routes') },
+  featured: { member: 3, title: 'Featured Pharmacies & Favourites', router: () => require('./featured.routes') },
   verification: { member: 4, title: 'Pharmacy Verification & Reviews', router: () => require('./verification.routes') },
   complaints: { member: 4, title: 'Complaints & Disputes', router: () => require('./complaint.routes') },
   alerts: { member: 4, title: 'Low-Stock & Expiry Alerts', router: () => require('./alert.routes') },
@@ -23,7 +24,7 @@ const FEATURES = {
 const MEMBERS = {
   1: { name: 'Audrija Chowdhury', portKey: 'member1', features: ['catalog', 'stock', 'payment'], jobs: ['stockRefresh'] },
   2: { name: 'Abdullah Al Zahur Rafi', portKey: 'member2', features: ['reservationRequest', 'reservationStatus', 'reservationHistory', 'emailNotifications'], jobs: ['reservationExpiry'] },
-  3: { name: 'Abdullah Al Muqit', portKey: 'member3', features: ['search', 'nearby'], jobs: [] },
+  3: { name: 'Abdullah Al Muqit', portKey: 'member3', features: ['search', 'nearby', 'featured'], jobs: [] },
   4: { name: 'Md Didarul Islam Nayan', portKey: 'member4', features: ['verification', 'complaints', 'alerts', 'medicineInfo'], jobs: ['stockAlerts'] },
 };
 

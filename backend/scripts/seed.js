@@ -6,7 +6,7 @@
  *
  * Run it only against a LOCAL TEST database (e.g. mongodb://127.0.0.1:27017/medfind_showcase), never the team's database.
  * WARNING: this deletes all documents in the users, pharmacies, mastermedicines, catalogitems,
- * counters, notifications, pricehistories, inventorybatches, reservations, searchlogs, reviews, areas, complaints, alerts, medicineinfos and emailtokens collections of the database
+ * counters, notifications, pricehistories, inventorybatches, reservations, searchlogs, reviews, areas, complaints, alerts, medicineinfos, emailtokens, featuredpharmacies and favourites collections of the database
  * in MONGODB_URI.
  *
  * Feature branches extend this file with their own sections (e.g. reservations).
@@ -468,6 +468,46 @@ async function main() {
     history: [{ action: 'filed', status: 'Open', by: patient._id, at: days(-1) }],
   });
 
+  // ---------- Member 3: Featured Pharmacies & Favourites (fake) ----------
+  // Nearby Demo Pharmacy A gets two reviews (5 and 4 stars), so it is "well-rated" and the admin can feature it live.
+  const { pharmacy: pharmacyA, owner: ownerA } = nearbyDemo[0];
+  const napaA = await M.CatalogItem.findOne({ pharmacy: pharmacyA._id, medicine: med('Napa')._id });
+  async function collectedAtA(who, qty, dayOffset) {
+    const seqNo = await M.Counter.next('reservation', 1000);
+    const m = med('Napa');
+    const pickupAt = localAt(dayOffset, '17:00');
+    const at = (h) => new Date(pickupAt.getTime() + h * 3600 * 1000);
+    return M.Reservation.create({
+      code: `R-${seqNo}`, patient: who._id, pharmacy: pharmacyA._id, catalogItem: napaA._id, medicine: m._id,
+      medicineSnapshot: { brandName: m.brandName, genericName: m.genericName, strength: m.strength, dosageForm: m.dosageForm, manufacturer: m.manufacturer, requiresPrescription: m.requiresPrescription },
+      pharmacySnapshot: { name: pharmacyA.name, area: pharmacyA.address.area },
+      quantity: qty, unitPrice: napaA.price, totalPrice: Number((napaA.price * qty).toFixed(2)),
+      pickupAt, pickupDeadline: new Date(pickupAt.getTime() + env.reservation.graceMinutes * 60000),
+      status: 'Collected', collectedAt: pickupAt, reviewed: true,
+      statusHistory: [
+        { status: 'Pending', by: who._id, at: at(-20), note: 'Request sent' },
+        { status: 'Confirmed', by: ownerA._id, at: at(-19), note: 'Availability confirmed' },
+        { status: 'ReadyForPickup', by: ownerA._id, at: at(-1), note: 'Ready for pickup' },
+        { status: 'Collected', by: ownerA._id, at: pickupAt, note: 'Collected by patient' },
+      ],
+    });
+  }
+  const rA1 = await collectedAtA(reviewerOne, 10, -8);
+  const rA2 = await collectedAtA(reviewerTwo, 20, -15);
+  await M.Review.create({ patient: reviewerOne._id, pharmacy: pharmacyA._id, reservation: rA1._id, rating: 5, text: 'Close by and always has Napa in stock. (demo)', createdAt: days(-7) });
+  await M.Review.create({ patient: reviewerTwo._id, pharmacy: pharmacyA._id, reservation: rA2._id, rating: 4, text: 'Friendly staff, quick pickup. (demo)', createdAt: days(-14) });
+  const ratingA = await recalculateRating(pharmacyA._id);
+  // Demo Pharmacy is featured now (until 11 days from today) and was featured once before (expired)
+  await M.FeaturedPharmacy.create({ pharmacy: pharmacy._id, startsAt: days(-40), endsAt: days(-26), note: 'Launch promotion (demo)', createdBy: admin._id });
+  const featuredDemo = await M.FeaturedPharmacy.create({ pharmacy: pharmacy._id, startsAt: days(-3), endsAt: days(11), note: 'Top rated in Mirpur (demo)', createdBy: admin._id });
+  // the demo patient's favourites
+  await M.Favourite.insertMany([
+    { user: patient._id, kind: 'pharmacy', pharmacy: pharmacy._id },
+    { user: patient._id, kind: 'pharmacy', pharmacy: pharmacyA._id },
+    { user: patient._id, kind: 'medicine', medicine: med('Napa')._id },
+    { user: patient._id, kind: 'medicine', medicine: med('Fexo 120')._id },
+  ]);
+
   // ---------- Member 4: Low-Stock & Expiry Alerts (fake) ----------
   // Alerts come from the real scan over Member 1's demo stock: low-stock items (Fexo 120, Ace, Seclo 20, ...),
   // batches expiring within 30 days (Ace Syrup, Sergel 20, Azithrocin 500) and expired batches (NP-2301, SC-2201, LS-2210).
@@ -521,6 +561,11 @@ async function main() {
   console.log('\nComplaints:');
   for (const c of [cOpen, cReview, cDismissed, cResolvedB1, cResolvedB2, cOpenB]) console.log(`  ${c.code}  ${c.issueType}  ${c.status}  (${c.pharmacy.equals(pharmacyB._id) ? pharmacyB.name : pharmacy.name})`);
   console.log(`  ${pharmacyB.name} (owner ${ownerB.email}): 2 of 3 valid complaints needed for suspension; resolve ${cOpenB.code} to reach 3`);
+  console.log('\nFeatured pharmacies:');
+  console.log(`  ${pharmacy.name}: featured until ${featuredDemo.endsAt.toISOString().slice(0, 10)}`);
+  console.log(`  ${pharmacyA.name}: rating ${ratingA.ratingAverage} from ${ratingA.ratingCount} reviews, can be featured from the admin screen`);
+  console.log(`  ${patient.email} has 2 favourite pharmacies and 2 favourite medicines`);
+
   console.log(`\nStock alerts: ${alertScan.created} raised by the scan (NP-2301 marked resolved by the owner)`);
   console.log('AI medicine summaries:');
   for (const i of infos) console.log(`  ${meds.find((m) => m._id.equals(i.medicine)).brandName}  ${i.status}${i.flags.length ? `  (${i.flags.length} safety flag${i.flags.length === 1 ? "" : "s"})` : ''}`);

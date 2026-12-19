@@ -31,6 +31,8 @@ import ResetPassword from './pages/member2/ResetPassword';
 import Home from './pages/member3/Home';
 import SearchResults from './pages/member3/SearchResults';
 import Nearby from './pages/member3/Nearby';
+import Favourites from './pages/member3/Favourites';
+import AdminFeatured from './pages/member3/AdminFeatured';
 // Member 4 - Md Didarul Islam Nayan: Pharmacy Verification & Reviews, Complaints & Disputes,
 // Low-Stock & Expiry Alerts, AI Medicine Information
 import PharmacyProfile from './pages/member4/PharmacyProfile';
@@ -68,6 +70,7 @@ export default function App() {
         <Route path="medicines/:id" element={<MedicineDetails />} />
         <Route path="medicines/:id/reserve/:pharmacyId" element={patient(<ReservationForm />)} />
         <Route path="nearby" element={<Nearby />} />
+        <Route path="favourites" element={patient(<Favourites />)} />
         <Route path="pharmacies/:id" element={<PharmacyProfile />} />
         <Route path="pharmacies/:id/review" element={patient(<WriteReview />)} />
         <Route path="reservations" element={patient(<MyReservations />)} />
@@ -115,6 +118,7 @@ export default function App() {
         <Route path="complaints/:id" element={<AdminComplaintReview />} />
         <Route path="medicine-info" element={<AdminMedicineInfo />} />
         <Route path="medicine-info/:medicineId" element={<AdminMedicineInfoReview />} />
+        <Route path="featured" element={<AdminFeatured />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
