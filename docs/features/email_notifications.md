@@ -33,7 +33,7 @@ All emails use one plain layout: a MedFind BD header, the message, the details, 
 - **In-app notifications are kept.** `notify()` first stores the notification, then sends the email if there is one for it.
 - **A request never waits for an email and never fails because of one.** Errors are written to the API console. The private key is never printed.
 - **One email at a time.** EmailJS accepts one request per second, so emails wait in a short queue in memory.
-- **Account verification:** new accounts start with `emailVerified: false` and see a small notice with a **Resend email** button. Login is never blocked. Accounts made before this feature, and the demo accounts, have no value there and see no notice.
+- **Account verification:** new accounts start with `emailVerified: false`. They can log in, search and browse, but every patient, owner and admin action is refused (403, in `middleware/auth.js` `authorize`) until the link in the email is opened, so a made-up address cannot be used. Those pages show **Verify your email first** with a **Resend email** button instead. Accounts made before this feature, and the demo accounts, have no value there and are not affected.
 - **Password reset:** the answer is the same whether the email has an account or not. The lookup happens after the answer is sent, so its timing does not give it away either. A successful reset also marks the email as verified.
 - **Links:** the token is 32 random bytes. Only its SHA-256 hash is stored, with an expiry. Asking for a new link cancels the older one.
 - **Limits:** one verification and one reset email per account per minute, and 20 requests per 15 minutes per IP address.
@@ -100,7 +100,7 @@ Errors: 400 for validation errors and for a link that is invalid, expired or alr
 | `/verify-email` | `frontend/src/pages/member2/VerifyEmail.jsx` |
 | `/forgot-password` | `frontend/src/pages/member2/ForgotPassword.jsx` |
 | `/reset-password` | `frontend/src/pages/member2/ResetPassword.jsx` |
-| Notice on every page with the normal layout | `frontend/src/pages/member2/VerifyEmailNotice.jsx` |
+| Notice on every page with the normal layout, and the **Verify your email first** screen (`RequireRole` in `components/layouts.jsx`) | `frontend/src/pages/member2/VerifyEmailNotice.jsx` |
 
 The login page has a **Forgot password?** link.
 
@@ -140,7 +140,7 @@ A payment that had to be refunded automatically gets no confirmation. `refund()`
 **Without sending anything** (log mode, with a local database as described in [RUN.md](../../RUN.md)):
 
 1. Start the API and the website. Create an account with any address: the verification link appears in the API console, and the website shows the notice.
-2. Open the link. The notice disappears. Opening it again says it has already been used.
+2. Open **Favourites**: it says **Verify your email first**. Then open the link. The notice disappears and the page works. Opening it again says it has already been used.
 3. Log out, choose **Forgot password?**, and open the link from the console.
 4. As `patient@example.test`, reserve a medicine at Demo Pharmacy. As `owner@example.test`, confirm it, mark it ready, or reject another one. Each step prints the email.
 
@@ -156,6 +156,7 @@ A payment that had to be refunded automatically gets no confirmation. `refund()`
 
 ## Known limitations
 
+- In log mode nobody receives the verification link, so a deployed site needs `EMAIL_MODE=emailjs` and all four values. Otherwise new accounts cannot be used.
 - An email that fails is logged and not tried again, and emails still waiting in the queue are lost if the API stops.
 - Expired reservations are found by a job that runs in every API connected to the same database. Only the first one to expire a reservation sends the email, so if that one is in log mode, the email is only logged there.
 - Changing the password does not log out devices that are already logged in. Their login ends by itself after `JWT_EXPIRES_IN` (7 days by default).

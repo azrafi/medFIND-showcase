@@ -23,12 +23,19 @@ async function authenticate(req, _res, next) {
   next();
 }
 
-/** Role-based access: authorize('admin'), authorize('owner', 'admin') ... */
+/**
+ * Role-based access: authorize('admin'), authorize('owner', 'admin') ...
+ * New accounts must open the link in the verification email first. Only `false` is refused: accounts made before
+ * email verification existed, and the demo accounts, have no value there.
+ */
 function authorize(...roles) {
   return (req, _res, next) => {
     if (!req.user) throw ApiError.unauthorized();
     if (!roles.includes(req.user.role)) {
       throw ApiError.forbidden(`This action requires role: ${roles.join(' or ')}`);
+    }
+    if (req.user.emailVerified === false) {
+      throw ApiError.forbidden('Please verify your email first. Open the link we sent you, or ask for a new one.');
     }
     next();
   };

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { homeFor, useAuth } from '../context/AuthContext';
 import { Avatar, Loading, cx } from './ui';
-import VerifyEmailNotice from '../pages/member2/VerifyEmailNotice';
+import VerifyEmailNotice, { VerifyEmailRequired, needsVerification } from '../pages/member2/VerifyEmailNotice';
 
 const ROLE_LABEL = { patient: 'Patient', owner: 'Pharmacy owner', admin: 'Administrator' };
 
@@ -146,12 +146,13 @@ export function PanelLayout({ role }) {
   );
 }
 
-/** Route guard: only lets users with one of `roles` through. */
+/** Route guard: only lets users with one of `roles` and a verified email through. */
 export function RequireRole({ roles, children }) {
   const { user, ready } = useAuth();
   const location = useLocation();
   if (!ready) return <Loading />;
   if (!user) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
   if (!roles.includes(user.role)) return <Navigate to={homeFor(user.role)} replace />;
+  if (needsVerification(user)) return <VerifyEmailRequired />;
   return children;
 }
