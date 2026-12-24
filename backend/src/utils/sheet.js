@@ -1,6 +1,6 @@
 /**
  * Member 1 - Bulk Inventory Update: reads the first sheet of an uploaded CSV or Excel (.xlsx) file
- * into an array of rows (arrays of cell strings). No external dependency: .xlsx is a zip of XML files,
+ * into an array of rows (arrays of cell strings, each with its row number in the file as row.number). No external dependency: .xlsx is a zip of XML files,
  * unpacked here with Node's zlib.
  */
 const zlib = require('zlib');
@@ -25,6 +25,7 @@ function parseCsv(text) {
     } else field += c;
   }
   if (field !== '' || row.length) { row.push(field); rows.push(row); }
+  rows.forEach((r, i) => { r.number = i + 1; });
   return rows;
 }
 
@@ -57,21 +58,42 @@ function unzip(buf, wanted) {
 }
 
 const decodeXml = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
-  .replace(/&#(\d+);/g, (_m, d) => String.fromCharCode(Number(d))).replace(/&amp;/g, '&');
-const textOf = (xml) => decodeXml([...xml.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((m) => m[1]).join(''));
+  .replace(/&#(\d+);/g, (_m, d) => String.fromCharCode(Number(d)))
+  .replace(/&#x([0-9a-f]+);/gi, (_m, h) => String.fromCharCode(parseInt(h, 16))).replace(/&amp;/g, '&');
+/** Some programs write <x:row> instead of <row>: drop the prefix so both read the same. */
+const readXml = (buf) => buf.toString('utf8').replace(/<(\/?)[A-Za-z_][\w.-]*:/g, '<$1');
+const attr = (tag, name) => (tag.match(new RegExp(`(?:^|\\s)${name}="([^"]*)"`)) || [])[1];
+// <rPh> holds pronunciation hints, not cell text
+const textOf = (xml) => decodeXml([...xml.replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((m) => m[1]).join(''));
 const colIndex = (ref) => [...ref.replace(/\d+/g, '')].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
 
+/** The first visible sheet as shown in Excel. The file names inside the workbook do not follow that order. */
+function firstSheet(files) {
+  const names = Object.keys(files).filter((n) => n.startsWith('xl/worksheets/')).sort();
+  if (!files['xl/workbook.xml'] || !files['xl/_rels/workbook.xml.rels']) return names[0];
+  const tags = (name, tag) => [...readXml(files[name]).matchAll(new RegExp(`<${tag}\\b([^>]*)>`, 'g'))].map((m) => m[1]);
+  const targets = new Map(tags('xl/_rels/workbook.xml.rels', 'Relationship').map((t) => [attr(t, 'Id'), attr(t, 'Target') || '']));
+  for (const sheet of tags('xl/workbook.xml', 'sheet')) {
+    const target = targets.get(attr(sheet, '(?:\\w+:)?id')) || '';
+    const path = target.startsWith('/') ? target.slice(1) : `xl/${target}`;
+    if (files[path] && !/idden/.test(attr(sheet, 'state') || '')) return path;
+  }
+  return names[0];
+}
+
 function parseXlsx(buf) {
-  const files = unzip(buf, (n) => n === 'xl/sharedStrings.xml' || /^xl\/worksheets\/sheet\d+\.xml$/.test(n));
-  const sheetName = Object.keys(files).filter((n) => n.startsWith('xl/worksheets/')).sort()[0];
+  const files = unzip(buf, (n) => /^xl\/(sharedStrings\.xml|workbook\.xml|_rels\/workbook\.xml\.rels|worksheets\/[^/]+\.xml)$/.test(n));
+  const sheetName = firstSheet(files);
   if (!sheetName) throw ApiError.badRequest('The workbook has no worksheet');
   const shared = files['xl/sharedStrings.xml']
-    ? [...files['xl/sharedStrings.xml'].toString('utf8').matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => textOf(m[1]))
+    ? [...readXml(files['xl/sharedStrings.xml']).matchAll(/<si\b[^>]*?(?:\/>|>([\s\S]*?)<\/si>)/g)].map((m) => textOf(m[1] || ''))
     : [];
   const rows = [];
-  for (const r of files[sheetName].toString('utf8').matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+  let number = 0;
+  for (const r of readXml(files[sheetName]).matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
+    number = Number(attr(r[1], 'r')) || number + 1; // empty rows are left out of the file, so count from its own numbers
     const row = [];
-    for (const c of r[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+    for (const c of (r[2] || '').matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
       const attrs = c[1];
       const ref = (attrs.match(/\br="([A-Z]+\d+)"/) || [])[1];
       const type = (attrs.match(/\bt="(\w+)"/) || [])[1];
@@ -83,7 +105,9 @@ function parseXlsx(buf) {
       else if (v !== undefined) value = decodeXml(v);
       row[ref ? colIndex(ref) : row.length] = value;
     }
-    rows.push(Array.from(row, (x) => x ?? ''));
+    const cells = Array.from(row, (x) => x ?? '');
+    cells.number = number;
+    rows.push(cells);
   }
   return rows;
 }
@@ -92,7 +116,14 @@ function parseXlsx(buf) {
 function readSheet(file) {
   const name = (file.originalname || '').toLowerCase();
   if (name.endsWith('.csv')) return parseCsv(file.buffer.toString('utf8'));
-  if (name.endsWith('.xlsx')) return parseXlsx(file.buffer);
+  if (/\.xls[xm]$/.test(name)) {
+    try {
+      return parseXlsx(file.buffer);
+    } catch (err) {
+      if (err instanceof ApiError) throw err;
+      throw ApiError.badRequest('This Excel file is damaged or protected with a password. Save it again as .xlsx and retry.');
+    }
+  }
   throw ApiError.badRequest('Upload a .csv or .xlsx file');
 }
 
