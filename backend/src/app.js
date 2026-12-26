@@ -4,6 +4,7 @@ const helmet = require('helmet');
 const cors = require('cors');
 const morgan = require('morgan');
 const mongoose = require('mongoose');
+const env = require('./config/env');
 const authRoutes = require('./routes/auth.routes');
 const { FEATURES } = require('./routes/features');
 const { notFound, errorHandler } = require('./middleware/error');
@@ -15,6 +16,7 @@ const { notFound, errorHandler } = require('./middleware/error');
 function createApp({ label = 'MedFind BD API', features = Object.keys(FEATURES) } = {}) {
   const app = express();
   app.disable('x-powered-by');
+  if (env.trustProxy) app.set('trust proxy', env.trustProxy);
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.use(cors());
   app.use(express.json({ limit: '1mb' }));
@@ -22,7 +24,7 @@ function createApp({ label = 'MedFind BD API', features = Object.keys(FEATURES) 
   if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));
   app.use('/uploads', express.static(path.resolve(__dirname, '../uploads')));
 
-  app.get('/api/health', (_req, res) => {
+  app.get('/api/health', (req, res) => {
     res.json({
       success: true,
       message: `${label} is running`,
@@ -30,6 +32,7 @@ function createApp({ label = 'MedFind BD API', features = Object.keys(FEATURES) 
         database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
         databaseName: mongoose.connection.name,
         features: features.map((key) => ({ key, member: FEATURES[key].member, title: FEATURES[key].title })),
+        yourIp: req.ip, // on a live server this must be the visitor's own address, see docs/deployment.md
         time: new Date().toISOString(),
       },
     });
