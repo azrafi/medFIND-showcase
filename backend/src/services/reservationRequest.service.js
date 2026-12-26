@@ -3,6 +3,7 @@ const { MasterMedicine, CatalogItem, Pharmacy, Reservation, Counter } = require(
 const ApiError = require('../utils/ApiError');
 const env = require('../config/env');
 const { localDateTime, isOpenAt, addDays, medicineName } = require('../utils/helpers');
+const { withTransaction } = require('./transaction');
 const inventory = require('./inventory.service');
 const storage = require('./storage.service');
 const { notify } = require('./notification.service');
@@ -121,6 +122,19 @@ function validatePickup(pharmacy, pickupDate, pickupTime) {
   return pickupAt;
 }
 
+/** One active reservation per medicine and pharmacy, and never more units than can still be promised. */
+async function checkCanReserve(patient, item, quantity, session = null) {
+  const duplicate = await Reservation.exists({
+    patient: patient._id, catalogItem: item._id, status: { $in: Reservation.ACTIVE_STATUSES },
+  }).session(session);
+  if (duplicate) throw ApiError.conflict('You already have an active reservation for this medicine at this pharmacy');
+
+  const reservable = await inventory.reservableQuantity(item, { session });
+  if (quantity > reservable) {
+    throw ApiError.conflict(`Only ${reservable} unit(s) can be reserved at this pharmacy right now`);
+  }
+}
+
 async function createReservation(patient, { medicineId, pharmacyId, quantity, pickupDate, pickupTime, note }, prescriptionFile) {
   const { medicine, pharmacy, item } = await findListing(medicineId, pharmacyId);
 
@@ -130,20 +144,12 @@ async function createReservation(patient, { medicineId, pharmacyId, quantity, pi
 
   const pickupAt = validatePickup(pharmacy, pickupDate, pickupTime);
 
-  const duplicate = await Reservation.exists({
-    patient: patient._id, catalogItem: item._id, status: { $in: Reservation.ACTIVE_STATUSES },
-  });
-  if (duplicate) throw ApiError.conflict('You already have an active reservation for this medicine at this pharmacy');
-
-  const reservable = await inventory.reservableQuantity(item);
-  if (quantity > reservable) {
-    throw ApiError.conflict(`Only ${reservable} unit(s) can be reserved at this pharmacy right now`);
-  }
+  await checkCanReserve(patient, item, quantity); // before the image is uploaded
 
   const prescription = prescriptionFile ? await storage.saveImage(prescriptionFile, 'prescriptions') : undefined;
   const seq = await Counter.next('reservation', 1000);
 
-  const reservation = await Reservation.create({
+  const request = {
     code: `R-${seq}`,
     patient: patient._id,
     pharmacy: pharmacy._id,
@@ -163,6 +169,13 @@ async function createReservation(patient, { medicineId, pharmacyId, quantity, pi
     prescription,
     status: 'Pending',
     statusHistory: [{ status: 'Pending', by: patient._id, note: 'Request sent' }],
+  };
+  // checked again and saved in one step, so sending the form twice cannot make two reservations
+  const reservation = await withTransaction(async (session) => {
+    const current = await inventory.lockItem(item._id, session);
+    await checkCanReserve(patient, current, quantity, session);
+    const [created] = await Reservation.create([request], { session });
+    return created;
   });
 
   notify(pharmacy.owner, {

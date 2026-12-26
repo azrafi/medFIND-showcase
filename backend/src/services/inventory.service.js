@@ -115,6 +115,14 @@ async function reservableQuantity(item, options = {}) {
   return Math.max(item.stockQuantity - held, 0);
 }
 
+/**
+ * Call first inside a transaction that checks stock and then promises it. Two such transactions for the same
+ * item cannot run side by side: the second one waits, then checks again. Returns the item as it is now.
+ */
+async function lockItem(catalogItemId, session) {
+  return CatalogItem.findOneAndUpdate({ _id: catalogItemId }, { $inc: { __v: 1 } }, { new: true, session, timestamps: false });
+}
+
 /** Nightly refresh so batches that expired overnight stop counting as stock. */
 async function refreshAllStock() {
   const items = await CatalogItem.find({}, '_id');
@@ -124,5 +132,5 @@ async function refreshAllStock() {
 
 module.exports = {
   ADJUSTMENT_BATCH, nonExpiredFilter, fefoSort, availableBatches, recalculateStock, consumeFEFO,
-  addAdjustmentStock, setStockLevel, heldQuantity, reservableQuantity, refreshAllStock,
+  addAdjustmentStock, setStockLevel, heldQuantity, reservableQuantity, lockItem, refreshAllStock,
 };
