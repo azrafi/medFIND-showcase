@@ -16,12 +16,16 @@ const imageUpload = multer({
   },
 });
 
-/** Member 1 - Bulk Inventory Update: one CSV or .xlsx file, kept in memory and parsed by utils/sheet.js. */
+/** Member 1 - Bulk Inventory Update: one CSV or Excel (.xlsx, .xlsm) file, kept in memory and parsed by utils/sheet.js. */
 const sheetUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_BYTES, files: 1 },
   fileFilter: (_req, file, cb) => {
-    if (!/\.(csv|xlsx)$/i.test(file.originalname || '')) return cb(ApiError.badRequest('Upload a .csv or .xlsx file'));
+    const name = file.originalname || '';
+    if (/\.xls$/i.test(name)) {
+      return cb(ApiError.badRequest('Old Excel files (.xls) cannot be read. In Excel choose File > Save As > "Excel Workbook (.xlsx)" and upload that file.'));
+    }
+    if (!/\.(csv|xlsx|xlsm)$/i.test(name)) return cb(ApiError.badRequest('Upload a .csv or .xlsx file'));
     cb(null, true);
   },
 });

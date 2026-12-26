@@ -160,8 +160,11 @@ async function priceHistory(pharmacy, itemId) {
 
 // ----- Module 3: Bulk Inventory Update (CSV / Excel) -----
 const MAX_BULK_ROWS = 1000;
+const HEADER_SEARCH_ROWS = 10; // a title or notes may stand above the headings
 const norm = (s) => String(s ?? '').toLowerCase().replace(/[\s_-]+/g, '');
-/** Accepted header names (after norm) for each field. */
+/** Headings may carry a unit or a mark: "Price (BDT)", "Price in Tk", "Strength *". */
+const normHeader = (s) => norm(String(s ?? '').replace(/\([^)]*\)|\[[^\]]*\]/g, '')).replace(/[*:.৳]/g, '').replace(/(in)?(bdt|tk|taka)$/, '');
+/** Accepted header names (after normHeader) for each field. */
 const COLUMNS = {
   brandName: ['brandname', 'brand', 'medicine', 'medicinename', 'name'],
   strength: ['strength'],
@@ -171,6 +174,23 @@ const COLUMNS = {
   stockQuantity: ['stockquantity', 'stock', 'quantity', 'qty'],
   minStockLevel: ['minstocklevel', 'minstock'],
 };
+
+/** Finds the heading row and which column holds which field. ignored = headings we do not know. */
+function readHeader(sheet) {
+  const read = (row) => {
+    const names = row.map(normHeader);
+    const col = {};
+    for (const [field, accepted] of Object.entries(COLUMNS)) col[field] = names.findIndex((h) => accepted.includes(h));
+    const used = Object.values(col);
+    return { col, ignored: row.map((c) => String(c).trim()).filter((c, i) => c && !used.includes(i)) };
+  };
+  const at = sheet.slice(0, HEADER_SEARCH_ROWS).findIndex((row) => {
+    const { col } = read(row);
+    return col.brandName >= 0 && col.strength >= 0;
+  });
+  const index = Math.max(at, 0); // none found: report what is missing in the first row
+  return { index, ...read(sheet[index]) };
+}
 
 function parseNumber(raw, label, { int = false, min, max }) {
   if (raw === undefined || String(raw).trim() === '') return undefined;
@@ -191,23 +211,22 @@ async function bulkImport(pharmacy, user, file, { dryRun = false } = {}) {
   if (!file) throw ApiError.badRequest('Attach a .csv or .xlsx file in the "file" field');
   const sheet = readSheet(file).filter((r) => r.some((c) => String(c).trim() !== ''));
   if (sheet.length < 2) throw ApiError.badRequest('The file has no data rows');
-  if (sheet.length - 1 > MAX_BULK_ROWS) throw ApiError.badRequest(`At most ${MAX_BULK_ROWS} rows per file`);
-
-  const header = sheet[0].map(norm);
-  const col = {};
-  for (const [field, names] of Object.entries(COLUMNS)) col[field] = header.findIndex((h) => names.includes(h));
+  const { index: headerAt, col, ignored } = readHeader(sheet);
   const missing = ['brandName', 'strength'].filter((f) => col[f] < 0);
   if (col.price < 0 && col.stockQuantity < 0) missing.push('price or stockQuantity');
   if (missing.length) throw ApiError.badRequest(`Missing column(s): ${missing.join(', ')}`);
+  const dataRows = sheet.length - 1 - headerAt;
+  if (dataRows < 1) throw ApiError.badRequest('The file has no data rows');
+  if (dataRows > MAX_BULK_ROWS) throw ApiError.badRequest(`At most ${MAX_BULK_ROWS} rows per file`);
 
   const masters = await MasterMedicine.find({ isActive: true });
   const seen = new Set();
   const results = [];
 
-  for (let i = 1; i < sheet.length; i += 1) {
+  for (let i = headerAt + 1; i < sheet.length; i += 1) {
     const cells = sheet[i];
     const get = (f) => (col[f] >= 0 ? String(cells[col[f]] ?? '').trim() : '');
-    const row = { row: i + 1, brandName: get('brandName'), strength: get('strength') };
+    const row = { row: cells.number, brandName: get('brandName'), strength: get('strength') };
     try {
       if (!row.brandName || !row.strength) throw new Error('brandName and strength are required');
       const price = parseNumber(get('price'), 'price', { min: 0.01, max: 100000 });
@@ -275,7 +294,7 @@ async function bulkImport(pharmacy, user, file, { dryRun = false } = {}) {
   }
 
   const count = (s) => results.filter((r) => r.status === s).length;
-  return { summary: { total: results.length, added: count('added'), updated: count('updated'), rejected: count('rejected') }, rows: results };
+  return { summary: { total: results.length, added: count('added'), updated: count('updated'), rejected: count('rejected') }, ignoredColumns: ignored, rows: results };
 }
 
 module.exports = { bulkImport, searchMasterList, listCatalog, getCatalogItem, addToCatalog, updateCatalogItem, removeCatalogItem, priceHistory, formatItem };

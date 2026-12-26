@@ -31,6 +31,11 @@ function ResultView({ result }) {
         <StatCard label="Updated" value={result.summary.updated} />
         <StatCard label="Rejected" value={result.summary.rejected} tone={result.summary.rejected ? 'red' : undefined} />
       </div>
+      {result.ignoredColumns.length > 0 && (
+        <Notice title="Some columns were not used">
+          {result.ignoredColumns.join(', ')}. If one of these holds a price or stock, rename its heading as shown above and upload the file again.
+        </Notice>
+      )}
       <Table head={['Row', 'Medicine', 'Price', 'Stock', 'Result', 'Details']}>
         {result.rows.map((r) => (
           <tr key={r.row}>
@@ -97,7 +102,7 @@ export default function BulkImport() {
             <span className="font-medium text-brand-700">{file ? file.name : 'Click to choose a .csv or .xlsx file'}</span>
             <span className="mt-1 text-xs">Columns: brandName, strength, price, stockQuantity (optional: dosageForm, manufacturer, minStockLevel). Max 5 MB, 1000 rows.</span>
             {/* value reset so choosing the same file again re-runs the preview */}
-            <input type="file" accept=".csv,.xlsx" className="sr-only" onClick={(e) => { e.target.value = ''; }} onChange={(e) => choose(e.target.files[0] || null)} />
+            <input type="file" accept=".csv,.xlsx,.xlsm,.xls" className="sr-only" onClick={(e) => { e.target.value = ''; }} onChange={(e) => choose(e.target.files[0] || null)} />
           </label>
           <p className="text-xs text-slate-500">Rows are matched to the master medicine list by brand name + strength. A blank price or stock keeps the current value; new medicines need a price. You will see a preview before anything is saved.</p>
           <ErrorBox error={error} />
