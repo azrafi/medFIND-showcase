@@ -12,6 +12,10 @@ const int = (key, fallback) => {
   return Number.isNaN(value) ? fallback : value;
 };
 
+const noSlash = (url) => url.replace(/\/+$/, '');
+// Render sets this to the public address of the API, e.g. https://<name>.onrender.com
+const hostedUrl = process.env.RENDER_EXTERNAL_URL || '';
+
 module.exports = {
   nodeEnv: process.env.NODE_ENV || 'development',
   mongoUri: process.env.MONGODB_URI,
@@ -19,13 +23,15 @@ module.exports = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   bcryptRounds: int('BCRYPT_SALT_ROUNDS', 10),
   ports: {
-    all: int('PORT_ALL', 5000),
+    all: int('PORT', int('PORT_ALL', 5000)), // hosting services choose the port and pass it as PORT
     member1: int('PORT_MEMBER1', 9421),
     member2: int('PORT_MEMBER2', 9050),
     member3: int('PORT_MEMBER3', 1783),
     member4: int('PORT_MEMBER4', 1274),
   },
-  publicBaseUrl: process.env.PUBLIC_BASE_URL || '',
+  publicBaseUrl: noSlash(process.env.PUBLIC_BASE_URL || hostedUrl),
+  // Number of proxies in front of the API, so rate limits count each visitor and not the proxy. 0 = none (local).
+  trustProxy: int('TRUST_PROXY', process.env.RENDER ? 1 : 0),
   cloudinary: {
     cloudName: process.env.CLOUDINARY_CLOUD_NAME || '',
     apiKey: process.env.CLOUDINARY_API_KEY || '',
@@ -64,7 +70,7 @@ module.exports = {
   // Member 1 - Online Payment (Stripe test mode)
   stripeSecretKey: process.env.STRIPE_SECRET_KEY || '',
   // where the gateway sends the browser back to (backend) and where we then send it (frontend)
-  backendUrl: process.env.BACKEND_URL || `http://localhost:${int('PORT_ALL', 5000)}`,
-  frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
+  backendUrl: noSlash(process.env.BACKEND_URL || hostedUrl || `http://localhost:${int('PORT_ALL', 5000)}`),
+  frontendUrl: noSlash(process.env.FRONTEND_URL || process.env.APP_BASE_URL || 'http://localhost:5173'),
   cronEnabled: process.env.CRON_ENABLED !== 'false',
 };
