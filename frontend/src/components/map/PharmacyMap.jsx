@@ -14,7 +14,7 @@ function FitRadius({ center, radiusKm }) {
   useEffect(() => {
     const fit = () => {
       map.invalidateSize(); // the container may have been measured before the lazy-loaded Leaflet CSS applied
-      map.fitBounds(L.latLng(center.lat, center.lng).toBounds(radiusKm * 2000), { padding: [20, 20] });
+      map.fitBounds(L.latLng(center.lat, center.lng).toBounds(radiusKm * 2000), { padding: [20, 20], animate: false });
     };
     fit();
     const t = setTimeout(fit, 150);
