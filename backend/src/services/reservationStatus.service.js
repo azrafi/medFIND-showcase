@@ -15,6 +15,8 @@ const CANCELLABLE = ['Pending', 'Confirmed']; // "You can cancel until the reser
 const NOT_PAID = { $not: { $gt: 0 } }; // also matches reservations made before online payment existed
 const PAID_MESSAGE = 'This reservation has an online payment, so it cannot be cancelled here. Please contact the pharmacy for a refund.';
 
+const CHANGED_MESSAGE = 'This reservation was just updated. Please reload the page to see its current status.';
+
 /** Email to the patient about the new status (nothing is emailed for Collected). */
 const statusEmail = (r) => ({ email: (patient) => templates.reservationStatus(patient, r) });
 
@@ -171,7 +173,7 @@ async function markExpired(r) {
 
 /** Owner moves a reservation one step forward: Pending -> Confirmed -> ReadyForPickup -> Collected. */
 async function advanceStatus(owner, pharmacy, id, { status: requested, note }) {
-  const r = await loadOwnedReservation(pharmacy, id);
+  let r = await loadOwnedReservation(pharmacy, id);
   const expected = OWNER_TRANSITIONS[r.status];
   if (!expected) throw ApiError.conflict(`Reservation is ${STATUS_LABELS[r.status]}; no further status changes are allowed`);
   if (requested !== expected) {
@@ -182,22 +184,29 @@ async function advanceStatus(owner, pharmacy, id, { status: requested, note }) {
     throw ApiError.conflict(`Reservation ${r.code} has expired (pickup deadline passed)`);
   }
 
-  if (requested === 'Confirmed') {
-    const item = await CatalogItem.findById(r.catalogItem);
-    if (!item || !item.isActive) throw ApiError.conflict('This medicine is no longer in your catalog');
-    const reservable = await inventory.reservableQuantity(item, { excludeReservationId: r._id });
-    if (r.quantity > reservable) throw ApiError.conflict(`Insufficient stock to confirm: ${r.quantity} requested, ${reservable} reservable`);
-  }
-
-  await withTransaction(async (session) => {
+  const { _id, status: previous, catalogItem, quantity } = r;
+  r = await withTransaction(async (session) => {
+    const changes = { status: requested };
+    if (requested === 'Confirmed') {
+      // locked, so two reservations confirmed at the same moment cannot both be promised the last units
+      const item = await inventory.lockItem(catalogItem, session);
+      if (!item || !item.isActive) throw ApiError.conflict('This medicine is no longer in your catalog');
+      const reservable = await inventory.reservableQuantity(item, { excludeReservationId: _id, session });
+      if (quantity > reservable) throw ApiError.conflict(`Insufficient stock to confirm: ${quantity} requested, ${reservable} reservable`);
+    }
     if (requested === 'Collected') {
       // stock reduces automatically on collection, earliest-expiring batch first
-      r.consumedBatches = await inventory.consumeFEFO(r.catalogItem, r.quantity, session);
-      r.collectedAt = new Date();
+      changes.consumedBatches = await inventory.consumeFEFO(catalogItem, quantity, session);
+      changes.collectedAt = new Date();
     }
-    r.status = requested;
-    r.statusHistory.push({ status: requested, by: owner._id, note: note || defaultNote(requested) });
-    await r.save({ session });
+    // only from the status seen above: a second click, or a cancel at the same moment, is refused
+    const updated = await Reservation.findOneAndUpdate(
+      { _id, status: previous },
+      { $set: changes, $push: { statusHistory: { status: requested, by: owner._id, note: note || defaultNote(requested) } } },
+      { new: true, session }
+    );
+    if (!updated) throw ApiError.conflict(CHANGED_MESSAGE);
+    return updated;
   });
 
   notify(r.patient, {
@@ -216,14 +225,16 @@ function defaultNote(status) {
 }
 
 async function rejectReservation(owner, pharmacy, id, { reason, message }) {
-  const r = await loadOwnedReservation(pharmacy, id);
+  let r = await loadOwnedReservation(pharmacy, id);
   if (!['Pending', 'Confirmed'].includes(r.status)) {
     throw ApiError.conflict(`Only Pending or Confirmed reservations can be rejected (current: ${STATUS_LABELS[r.status]})`);
   }
-  r.status = 'Rejected';
-  r.rejection = { reason, message };
-  r.statusHistory.push({ status: 'Rejected', by: owner._id, note: message ? `${reason}: ${message}` : reason });
-  await r.save();
+  r = await Reservation.findOneAndUpdate(
+    { _id: r._id, status: r.status },
+    { $set: { status: 'Rejected', rejection: { reason, message } }, $push: { statusHistory: { status: 'Rejected', by: owner._id, note: message ? `${reason}: ${message}` : reason } } },
+    { new: true }
+  );
+  if (!r) throw ApiError.conflict(CHANGED_MESSAGE);
   notify(r.patient, {
     type: 'reservation_status',
     title: `Reservation ${r.code} rejected`,
