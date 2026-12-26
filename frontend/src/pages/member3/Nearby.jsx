@@ -127,6 +127,13 @@ export default function Nearby() {
   const { data, error, loading, reload } = useApi(ready ? '/nearby/pharmacies' : null, query);
   const fav = useFavourites(); // Module 3: save pharmacies to favourites
 
+  // also shown when no pharmacy is found, so the patient still sees the searched area
+  const map = view === 'map' && data && (
+    <Suspense fallback={<Loading />}>
+      <PharmacyMap origin={data.location} radiusKm={loc.radiusKm} pharmacies={data.pharmacies} medicineId={medicineId} />
+    </Suspense>
+  );
+
   return (
     <>
       <div className="mb-5 grid gap-4 md:grid-cols-2">
@@ -181,7 +188,9 @@ export default function Nearby() {
       </div>
 
       {error ? <ErrorBox error={error} onRetry={reload} /> : !ready || !data ? <Loading /> : data.total === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white">
+        <>
+        {map}
+        <div className={cx('rounded-xl border border-slate-200 bg-white', map && 'mt-4')}>
           <EmptyState icon="📍" title={data.emptyState.message}
             actions={<>
               {data.emptyState.suggestions.largerRadiusKm.map((r) => <Button key={r} variant="secondary" onClick={() => update({ radius: r })}>{r} km</Button>)}
@@ -191,15 +200,14 @@ export default function Nearby() {
             Try a bigger search radius{data.emptyState.suggestions.turnOffOpenNow ? ', or turn off the "Open now" filter' : ''}. Pharmacies update stock regularly, so check again later.
           </EmptyState>
         </div>
+        </>
       ) : (
         <>
           <p className="mb-3 font-semibold">{data.summary}</p>
           {fav.error && <p className="mb-3 text-sm text-red-600">{fav.error}</p>}
           {view === 'map' ? (
             <>
-              <Suspense fallback={<Loading />}>
-                <PharmacyMap origin={data.location} radiusKm={loc.radiusKm} pharmacies={data.pharmacies} medicineId={medicineId} />
-              </Suspense>
+              {map}
               <p className="mt-3 text-sm text-slate-500">
                 Numbers follow the list order ({sort === 'distance' ? 'nearest first' : `sorted by ${sort}`}). Teal: in stock, amber: low stock{medicineId ? '' : ', grey: no medicine chosen'}. Click a marker for the pharmacy's details, stock and directions.
               </p>
