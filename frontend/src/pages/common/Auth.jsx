@@ -20,18 +20,6 @@ export function Shell({ title, subtitle, children }) {
   );
 }
 
-// Fake demo accounts created by backend/scripts/seed.js (development only)
-const DEMO = [
-  ['Patient', 'patient@example.test', 'DemoPass-123'],
-  ['Pharmacy owner', 'owner@example.test', 'DemoPass-123'],
-  ['Admin', 'admin@example.test', 'DemoPass-123'],
-  // extra accounts for showing Pharmacy Verification & Reviews and Complaints & Disputes
-  ['Owner (Pending)', 'pending.owner@example.test', 'DemoPass-123'],
-  ['Owner (Rejected)', 'rejected.owner@example.test', 'DemoPass-123'],
-  ['Owner (new)', 'new.owner@example.test', 'DemoPass-123'],
-  ['Owner (B)', 'nearby.b.owner@example.test', 'DemoPass-123'],
-];
-
 export function Login() {
   const { user, login } = useAuth();
   const [params] = useSearchParams();
@@ -67,16 +55,6 @@ export function Login() {
         <Button type="submit" className="w-full" loading={busy}>Log in</Button>
       </form>
       <p className="mt-5 text-center text-sm text-slate-500">New here? <Link to="/register" className="font-semibold text-brand-700">Create an account</Link></p>
-      <div className="mt-6 rounded-lg bg-slate-50 p-4">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Demo accounts (development data)</p>
-        <div className="space-y-1.5">
-          {DEMO.map(([role, email, password]) => (
-            <button key={email} type="button" onClick={() => setForm({ email, password })} className="flex w-full justify-between gap-3 rounded-md px-2 py-1 text-left text-sm hover:bg-white">
-              <span className="font-medium">{role}</span><span className="text-slate-500">{email}</span>
-            </button>
-          ))}
-        </div>
-      </div>
     </Shell>
   );
 }
